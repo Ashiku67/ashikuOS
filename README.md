@@ -46,8 +46,16 @@ This uses the C# compiler that is already part of Windows. `package.ps1` makes t
 - The Lake, Morning, Sunset, Dunes, Glow and Ribbon wallpapers are read from Windows 11 itself and are not part of this project. Without them, a painted wallpaper is used.
 - Not made by or connected with Apple or Microsoft. The icons are original drawings or come from the apps on your computer.
 
+## Support the dev
+
+ashikuOS is free. If it made your day nicer, you can buy me a cup of coffee:
+
+| <img src="src/pay/bkash.png" height="28" alt="bKash"> <img src="src/pay/nagad.png" height="28" alt="Nagad"> <img src="src/pay/upay.png" height="28" alt="Upay"> | <img src="src/pay/paypal.png" height="28" alt="PayPal"> |
+| --- | --- |
+| 01841410831 | paypal@ashikul.info |
+
 ## Licence
 
-Code: [MIT](LICENSE). The interface fonts are made from Inter by `tools/make-fonts.py` and keep its licence, in `data/fonts`. The "Ai" logo belongs to Ashikul Islam and is not covered by the MIT licence.
+Code: [MIT](LICENSE). The interface fonts are made from Inter by `tools/make-fonts.py` and keep its licence, in `data/fonts`. The "Ai" logo belongs to Ashikul Islam and is not covered by the MIT licence. The bKash, Nagad, Upay and PayPal logos belong to their owners and are shown only to point to those services.
 
 Made by [Ashikul Islam](https://ashikul.info/).

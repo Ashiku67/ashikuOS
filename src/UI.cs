@@ -25,7 +25,7 @@ namespace AshikuOS
         public static readonly Brush Blue = B("#0A7AFF");
         public static Brush B(string h) { var b = new SolidColorBrush(Icons.C(h)); b.Freeze(); return b; }
         public static Brush Text { get { return B(Dark ? "#F5F5F7" : "#1D1D1F"); } }
-        public static Brush Sub { get { return B(Dark ? "#A8A8AE" : "#5F5F66"); } }
+        public static Brush Sub { get { return B(Dark ? "#C4C4CA" : "#46464C"); } }
         static double Clear { get { return Conf.Num("glass", .55); } }
         static Brush A(double a, byte r, byte g, byte b) { var x = new SolidColorBrush(Color.FromArgb((byte)(Math.Max(0, Math.Min(1, a)) * 255), r, g, b)); x.Freeze(); return x; }
         public static Brush Tint { get { return Dark ? A(.80 - .42 * Clear, 24, 25, 30) : A(.86 - .50 * Clear, 248, 249, 252); } }
@@ -40,9 +40,11 @@ namespace AshikuOS
         public static double PW { get { return SystemParameters.PrimaryScreenWidth; } }
         public static double PH { get { return SystemParameters.PrimaryScreenHeight; } }
 
+        // Sizes at which small letters fill whole pixels (see tools/make-fonts.py), so text is sharp and easy to read.
+        public static double Size(double z) { return z < 10.5 || z >= 18 ? z : z < 12.3 ? 12.25 : z < 14.3 ? 14 : 15.75; }
         public static TextBlock T(string s, double size, Brush b, FontWeight? w = null)
         {
-            var t = new TextBlock { Text = s, FontSize = size, Foreground = b, FontFamily = size >= 19 ? Big : Font, FontWeight = w ?? FontWeights.Normal, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis }; TextOptions.SetTextRenderingMode(t, TextRenderingMode.Grayscale); return t;
+            var t = new TextBlock { Text = s, FontSize = Size(size), Foreground = b, FontFamily = size >= 19 ? Big : Font, FontWeight = w ?? FontWeights.Normal, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis }; TextOptions.SetTextRenderingMode(t, TextRenderingMode.Grayscale); return t;
         }
         public static TextBlock G(int code, double size, Brush b)
         {
@@ -274,7 +276,7 @@ namespace AshikuOS
             }
             sp.Children.Add(new Rectangle { Height = 1, Fill = UI.Line, Margin = new Thickness(0, 14, 0, 14) }); say("Made by " + Author.Name, 14, UI.Text, FontWeights.SemiBold, 2); say(Author.Role, 12, UI.Sub, FontWeights.Normal, 10);
             var links = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Center }; foreach (var l in Author.Links) { string u = l[1]; var t = UI.T(l[0], 12, UI.Blue, FontWeights.Medium); var b = new Border { Child = t, Padding = new Thickness(9, 3, 9, 4), CornerRadius = new CornerRadius(6), Background = Brushes.Transparent }; b.MouseEnter += delegate { b.Background = UI.B(UI.Dark ? "#18FFFFFF" : "#0C000000"); }; b.MouseLeave += delegate { b.Background = Brushes.Transparent; }; UI.Click(b, delegate { MenuBar.Raw(u); }); links.Children.Add(b); } sp.Children.Add(links);
-            var row = new Grid { Margin = new Thickness(0, 14, 0, 0) }; row.ColumnDefinitions.Add(new ColumnDefinition()); var more = Button("More Info…", false, delegate { SettingsWin.Open("General"); }); row.Children.Add(more); if (Author.CanSupport) { row.ColumnDefinitions.Add(new ColumnDefinition()); var su = Button("Support the dev", true, Author.Support); Grid.SetColumn(su, 1); row.Children.Add(su); } sp.Children.Add(row);
+            var row = new Grid { Margin = new Thickness(0, 14, 0, 0) }; row.ColumnDefinitions.Add(new ColumnDefinition()); var more = Button("More Info…", false, delegate { SettingsWin.Open("General"); }); row.Children.Add(more); if (Author.CanSupport) { row.ColumnDefinitions.Add(new ColumnDefinition()); var su = Button("Support the dev", true, delegate { Author.Support(); }); Grid.SetColumn(su, 1); row.Children.Add(su); } sp.Children.Add(row);
             return Panel(sp, 380, true);
         }
     }

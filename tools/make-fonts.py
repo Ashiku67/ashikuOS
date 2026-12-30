@@ -54,6 +54,11 @@ def mix(a, b, k):
     if [q[1] for q in a[2]] != [q[1] for q in b[2]]: return a
     return ('c', [m(*q) for q in zip(a[1], b[1])], [[q[0], q[1], [m(*z) for z in zip(q[2], r[2])] if q[0] & 2 else q[2], q[3]] for q, r in zip(a[2], b[2])])
 
+def stretch(g, k):
+    if g is None or k == 1: return g
+    if g[0] == 's': return ('s', g[1], g[2], g[3], [int(round(y * k)) for y in g[4]])
+    b = g[1]; return ('c', [b[0], int(round(b[1] * k)), b[2], int(round(b[3] * k))], [[f, i, [a[0], int(round(a[1] * k))] if f & 2 else a, x] for f, i, a, x in g[2]])
+
 def pack(g):
     if g is None: return b''
     if g[0] == 'c':
@@ -88,10 +93,10 @@ def names(t, fam, style):
 def checksum(b):
     b += b'\0' * (-len(b) % 4); return sum(U('>%dI' % (len(b) // 4), b)) & 0xffffffff
 
-def build(fam, style, a, b, k, track):
+def build(fam, style, a, b, k, track, tall):
     A, B = tables(os.path.join(src, 'Inter-%s.ttf' % a)), tables(os.path.join(src, 'Inter-%s.ttf' % b))
     G, H = glyphs(A), glyphs(B); same = sum(1 for g, h in zip(G, H) if mix(g, h, 1) is not g or g is None); n = len(G)
-    glyf, loca = [], [0]; new = [mix(g, h, k) for g, h in zip(G, H)]
+    glyf, loca = [], [0]; new = [stretch(mix(g, h, k), tall) for g, h in zip(G, H)]
     for g in new: d = pack(g); glyf.append(d); loca.append(loca[-1] + len(d))
     ma, mb, hm = U('>' + 'Hh' * n, A['hmtx'][:4 * n]), U('>' + 'Hh' * n, B['hmtx'][:4 * n]), b''
     for i, g in enumerate(new):
@@ -111,10 +116,11 @@ def build(fam, style, a, b, k, track):
         p += len(T[x]) + (-len(T[x]) % 4)
     name = '%s-%s.ttf' % (fam.replace(' ', ''), style); open(os.path.join(out, name), 'wb').write(f); print(name, len(f), 'blended %d of %d' % (same, n))
 
-for fam, track in (('ashikuOS Text', -22), ('ashikuOS Display', -46)):
-    text = fam.endswith('Text')
-    build(fam, 'Light', 'Light', 'Regular', .15, track)
-    build(fam, 'Regular', 'Regular', 'Medium', .3 if text else .1, track)
-    build(fam, 'Medium', 'Medium', 'SemiBold', .15 if text else 0, track)
-    build(fam, 'SemiBold', 'SemiBold', 'Bold', 0, track)
-    build(fam, 'Bold', 'Bold', 'Bold', 0, track)
+for fam, track in (('ashikuOS Text', -4), ('ashikuOS Display', -36)):
+    # Text letters are 4.6% taller, so small letters are exactly 7, 8 or 9 pixels high at the sizes UI.Size picks: sharp on ordinary screens.
+    text = fam.endswith('Text'); tall = 1.0462 if text else 1
+    build(fam, 'Light', 'Light', 'Regular', .3, track, tall)
+    build(fam, 'Regular', 'Regular', 'Medium', .55 if text else .2, track, tall)
+    build(fam, 'Medium', 'Medium', 'SemiBold', .3 if text else 0, track, tall)
+    build(fam, 'SemiBold', 'SemiBold', 'Bold', 0, track, tall)
+    build(fam, 'Bold', 'Bold', 'Bold', 0, track, tall)

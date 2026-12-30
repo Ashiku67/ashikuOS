@@ -136,7 +136,7 @@ namespace AshikuOS
         public void Select(bool on) { back.Background = on ? UI.B(desk ? "#50000000" : UI.Dark ? "#30FFFFFF" : "#1C000000") : Brushes.Transparent; lab.Background = on ? UI.Blue : Brushes.Transparent; tx.Foreground = on || desk ? Brushes.White : UI.Text; }
         public void Rename()
         {
-            if (F.Path == null) return; bool done = false; var tb = new TextBox { Text = F.Name, FontSize = 12, FontFamily = UI.Font, MinWidth = 60, MaxWidth = Width, TextAlignment = TextAlignment.Center, BorderBrush = UI.Blue }; lab.Child = tb; lab.Background = Brushes.White;
+            if (F.Path == null) return; bool done = false; var tb = new TextBox { Text = F.Name, FontSize = UI.Size(12), FontFamily = UI.Font, MinWidth = 60, MaxWidth = Width, TextAlignment = TextAlignment.Center, BorderBrush = UI.Blue }; lab.Child = tb; lab.Background = Brushes.White;
             Action<bool> end = ok => { if (done) return; done = true; string n = tb.Text.Trim(); lab.Child = tx; Select(true); if (ok) FileOps.Rename(F.Path, n); }; tb.KeyDown += delegate(object s, KeyEventArgs e) { if (e.Key == Key.Enter) { end(true); e.Handled = true; } else if (e.Key == Key.Escape) { end(false); e.Handled = true; } }; tb.LostKeyboardFocus += delegate { end(true); };
             tb.Focus(); int dot = F.Dir ? -1 : F.Name.LastIndexOf('.'); tb.Select(0, dot > 0 ? dot : F.Name.Length);
         }
