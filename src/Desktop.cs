@@ -9,6 +9,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Media.Effects;
 using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
@@ -99,7 +100,7 @@ namespace AshikuOS
             files.Children.Clear(); tiles.Clear(); var l = new List<FI>(); foreach (string d in new[] { Mine, All }) try { l.AddRange(FI.In(d)); } catch { } const double cw = 118, ch = 116; double y0 = 40; int rows = Math.Max(1, (int)((h - y0 - 100) / ch)), i = 0;
             foreach (var f in l.OrderBy(z => z.Dir ? 0 : z.Name.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase) ? 2 : 1).ThenBy(z => z.Shown))
             {
-                var t = new Tile(f, 64, true); /* kept as a picture, so a moving wallpaper does not redraw the shadows */ if (live != null) t.CacheMode = new BitmapCache(App.S) { SnapsToDevicePixels = true }; Canvas.SetLeft(t, w - 124 - (i / rows) * cw); Canvas.SetTop(t, y0 + (i % rows) * ch); i++; tiles.Add(t); files.Children.Add(t); Point at = new Point(); bool armed = false; var g = f;
+                var t = new Tile(f, 64, true); Canvas.SetLeft(t, w - 124 - (i / rows) * cw); Canvas.SetTop(t, y0 + (i % rows) * ch); i++; tiles.Add(t); files.Children.Add(t); Point at = new Point(); bool armed = false; var g = f;
                 t.MouseLeftButtonDown += delegate(object o, MouseButtonEventArgs e) { e.Handled = true; Pop.CloseAll(); foreach (var z in tiles) z.Select(z == t); at = e.GetPosition(cv); armed = true; if (e.ClickCount == 2) { armed = false; g.Open(); } };
                 t.MouseMove += delegate(object o, MouseEventArgs e) { if (!armed || e.LeftButton != MouseButtonState.Pressed || (e.GetPosition(cv) - at).Length < 8) return; armed = false; DragDrop.DoDragDrop(t, new DataObject(DataFormats.FileDrop, new[] { g.Path }), DragDropEffects.Copy | DragDropEffects.Move); };
                 t.MouseRightButtonUp += delegate(object o, MouseButtonEventArgs e) { e.Handled = true; foreach (var z in tiles) z.Select(z == t); var p = e.GetPosition(W); Pop.Menu(FileOps.Menu(new List<FI> { g }, delegate { N.SetForegroundWindow(new WindowInteropHelper(W).Handle); W.Activate(); t.Rename(); })).ShowAt(p.X + ((Point)W.Tag).X, p.Y + ((Point)W.Tag).Y); };
@@ -147,7 +148,14 @@ namespace AshikuOS
             {
                 if (kind == "Clock" && Conf.Get("clockface", "analog") == "digital")
                 {
-                    var v = new StackPanel { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center }; var hm = UI.T("", 48, UI.Text, FontWeights.SemiBold); hm.HorizontalAlignment = HorizontalAlignment.Center; var ap = UI.T("", 15, UI.Sub, FontWeights.SemiBold); ap.HorizontalAlignment = HorizontalAlignment.Center; v.Children.Add(hm); v.Children.Add(ap); Put(kind, place(false, A), A, A, v, () => run("Clock")); every += delegate { var n = DateTime.Now; string s = n.ToString("h:mm", ic); if (hm.Text != s) { hm.Text = s; ap.Text = n.ToString("tt", ic); } };
+                    // The colour of the sky at this hour, big numbers, and a line that fills up with the seconds.
+                    var v = new Border { CornerRadius = new CornerRadius(22) }; var g = new Grid { Margin = new Thickness(17, 14, 17, 17) }; v.Child = g; var day = UI.T("", 12, Brushes.White, FontWeights.Bold); day.VerticalAlignment = VerticalAlignment.Top; day.Opacity = .9; var ap = UI.T("", 12, Brushes.White, FontWeights.Bold); ap.VerticalAlignment = VerticalAlignment.Top; ap.HorizontalAlignment = HorizontalAlignment.Right; ap.Opacity = .9;
+                    var hm = UI.T("", 54, Brushes.White, FontWeights.SemiBold); hm.Margin = new Thickness(0, 2, 0, 0); var fit = new Viewbox { Child = hm, StretchDirection = StretchDirection.DownOnly, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }; var rail = new Border { Height = 5, CornerRadius = new CornerRadius(2.5), Background = UI.B("#40FFFFFF"), VerticalAlignment = VerticalAlignment.Bottom }; var fill = new Border { Height = 5, Width = 5, CornerRadius = new CornerRadius(2.5), Background = Brushes.White, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom }; foreach (UIElement u in new UIElement[] { day, ap, fit, rail, fill }) g.Children.Add(u);
+                    int sky = -1; Put(kind, place(false, A), A, A, v, () => run("Clock")); every += delegate
+                    {
+                        var n = DateTime.Now; string s = n.ToString("h:mm", ic); if (hm.Text != s) { hm.Text = s; ap.Text = n.ToString("tt", ic); day.Text = n.ToString("ddd d MMM", ic); } int k = n.Hour < 5 || n.Hour >= 20 ? 0 : n.Hour < 8 ? 1 : n.Hour < 17 ? 2 : 3; if (k != sky) { sky = k; v.Background = new LinearGradientBrush(Icons.C(new[] { "#1B2150", "#F0705A", "#1F86E8", "#5B3A9E" }[k]), Icons.C(new[] { "#4A3F96", "#E89A3C", "#3FA9E6", "#E0605E" }[k]), 65); }
+                        double to = 5 + 125 * n.Second / 59.0; if (App.Light || App.Test || to < fill.Width) { fill.BeginAnimation(FrameworkElement.WidthProperty, null); fill.Width = to; } else { var a = new DoubleAnimation(to, TimeSpan.FromMilliseconds(260)) { EasingFunction = new QuadraticEase() }; Timeline.SetDesiredFrameRate(a, 30); fill.BeginAnimation(FrameworkElement.WidthProperty, a); }
+                    };
                 }
                 else if (kind == "Clock")
                 {
@@ -158,8 +166,12 @@ namespace AshikuOS
                 }
                 else if (kind == "Date")
                 {
-                    var cal = new StackPanel { Margin = new Thickness(18, 15, 14, 10) }; var wd = UI.T("", 12, UI.B("#FF3B30"), FontWeights.Bold); var dn = UI.T("", 58, UI.Text, FontWeights.Light); dn.Margin = new Thickness(-2, -8, 0, 0); var mo = UI.T("", 13, UI.Sub, FontWeights.Medium); cal.Children.Add(wd); cal.Children.Add(dn); cal.Children.Add(mo);
-                    var at = place(false, A); Put(kind, at, A, A, cal, () => CalendarPop.Make().ShowAt(at.X + ((Point)W.Tag).X, at.Y + A + 8 + ((Point)W.Tag).Y)); every += delegate { var n = DateTime.Now; string s = n.Day.ToString(); if (dn.Text == s) return; wd.Text = n.ToString("dddd", ic).ToUpperInvariant(); dn.Text = s; mo.Text = n.ToString(Lettering.Step > 0 || Lettering.Letter > .01 ? "MMM yyyy" : "MMMM yyyy", ic); };
+                    var v = Sheet(); var g = new Grid { Margin = new Thickness(16, 13, 16, 14) }; v.Child = g; var wd = UI.T("", 14, UI.B("#FF3B30"), FontWeights.Bold); wd.VerticalAlignment = VerticalAlignment.Top; var mo = UI.T("", 14, UI.Sub, FontWeights.SemiBold); mo.VerticalAlignment = VerticalAlignment.Top; mo.HorizontalAlignment = HorizontalAlignment.Right; var dn = UI.T("", 74, UI.Text, FontWeights.SemiBold); dn.HorizontalAlignment = HorizontalAlignment.Center; dn.Margin = new Thickness(0, 0, 0, 9); var week = new System.Windows.Controls.Primitives.UniformGrid { Columns = 7, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(-4, 0, -4, 0) }; foreach (UIElement u in new UIElement[] { wd, mo, dn, week }) g.Children.Add(u);
+                    var at = place(false, A); Put(kind, at, A, A, v, () => CalendarPop.Make().ShowAt(at.X + ((Point)W.Tag).X, at.Y + A + 8 + ((Point)W.Tag).Y)); every += delegate
+                    {
+                        var n = DateTime.Now; string s = n.Day.ToString(); if (dn.Text == s) return; wd.Text = n.ToString("ddd", ic).ToUpperInvariant(); dn.Text = s; mo.Text = n.ToString("MMM", ic); week.Children.Clear();
+                        for (int q = 0; q < 7; q++) { bool now = q == (int)n.DayOfWeek; var c = new Grid { Height = 19 }; if (now) c.Children.Add(new Ellipse { Width = 19, Height = 19, Fill = UI.B("#FF3B30") }); var t = UI.T("SMTWTFS".Substring(q, 1), 10, now ? Brushes.White : UI.Sub, FontWeights.SemiBold); t.FontSize = 12.25; t.HorizontalAlignment = HorizontalAlignment.Center; c.Children.Add(t); week.Children.Add(c); }
+                    };
                 }
                 else if (kind == "Computer")
                 {
@@ -174,12 +186,12 @@ namespace AshikuOS
                 }
                 else if (kind == "Calendar")
                 {
-                    var v = new StackPanel { Margin = new Thickness(18, 14, 18, 12) }; var day = DateTime.MinValue; var at = place(true, 226); Put(kind, at, A * 2 + G, 226, v, () => CalendarPop.Make().ShowAt(at.X + ((Point)W.Tag).X, at.Y + 234 + ((Point)W.Tag).Y));
+                    var sheet = Sheet(); var v = new StackPanel { Margin = new Thickness(16, 13, 16, 10) }; sheet.Child = v; var day = DateTime.MinValue; var at = place(true, 236); Put(kind, at, A * 2 + G, 236, sheet, () => CalendarPop.Make().ShowAt(at.X + ((Point)W.Tag).X, at.Y + 244 + ((Point)W.Tag).Y));
                     every += delegate
                     {
-                        if (day == DateTime.Today) return; day = DateTime.Today; v.Children.Clear(); var t = UI.T(day.ToString("MMMM", ic).ToUpperInvariant(), 12, UI.B("#FF3B30"), FontWeights.Bold); t.Margin = new Thickness(13, 0, 0, 5); v.Children.Add(t); var g = new System.Windows.Controls.Primitives.UniformGrid { Columns = 7 }; v.Children.Add(g); var first = new DateTime(day.Year, day.Month, 1); int skip = (int)first.DayOfWeek, count = DateTime.DaysInMonth(day.Year, day.Month); double rh = 170.0 / ((skip + count + 6) / 7 + 1);
+                        if (day == DateTime.Today) return; day = DateTime.Today; v.Children.Clear(); var hd = new Grid { Margin = new Thickness(13, 0, 13, 7) }; hd.Children.Add(UI.T(day.ToString("MMMM", ic), 19, UI.B("#FF3B30"), FontWeights.Bold)); var yr = UI.T(day.Year.ToString(), 19, UI.Sub, FontWeights.SemiBold); yr.HorizontalAlignment = HorizontalAlignment.Right; hd.Children.Add(yr); v.Children.Add(hd); var g = new System.Windows.Controls.Primitives.UniformGrid { Columns = 7 }; v.Children.Add(g); var first = new DateTime(day.Year, day.Month, 1); int skip = (int)first.DayOfWeek, count = DateTime.DaysInMonth(day.Year, day.Month); double rh = 170.0 / ((skip + count + 6) / 7 + 1);
                         foreach (string z in "S M T W T F S".Split(' ')) { var q = UI.T(z, 11, UI.Sub, FontWeights.SemiBold); q.HorizontalAlignment = HorizontalAlignment.Center; g.Children.Add(new Border { Height = rh, Child = q }); } for (int i = 0; i < skip; i++) g.Children.Add(new Border());
-                        for (int i = 1; i <= count; i++) { bool now = i == day.Day; var c = new Grid { Height = rh }; if (now) c.Children.Add(new Ellipse { Width = Math.Min(rh, 25), Height = Math.Min(rh, 25), Fill = UI.B("#FF3B30") }); var q = UI.T(i.ToString(), 11.5, now ? Brushes.White : UI.Text, now ? FontWeights.Bold : FontWeights.Medium); q.HorizontalAlignment = HorizontalAlignment.Center; c.Children.Add(q); g.Children.Add(c); }
+                        for (int i = 1; i <= count; i++) { bool now = i == day.Day; var c = new Grid { Height = rh }; if (now) c.Children.Add(new Ellipse { Width = Math.Min(rh, 25), Height = Math.Min(rh, 25), Fill = UI.B("#FF3B30") }); bool off = (skip + i - 1) % 7 == 0 || (skip + i - 1) % 7 == 6; var q = UI.T(i.ToString(), 11.5, now ? Brushes.White : off ? UI.Sub : UI.Text, now ? FontWeights.Bold : FontWeights.Medium); q.HorizontalAlignment = HorizontalAlignment.Center; c.Children.Add(q); g.Children.Add(c); }
                     };
                 }
                 else if (kind == "Note")
@@ -198,6 +210,8 @@ namespace AshikuOS
             }
             tick = every; if (tick != null) tick();
         }
+        // The clean page behind the date and the calendar.
+        static Border Sheet() { return new Border { CornerRadius = new CornerRadius(22), Background = UI.B(UI.Dark ? "#F01E1F24" : "#F7FFFFFF") }; }
         void Put(string kind, Point p, double cw, double ch, UIElement body, Action click) { var b = Card(p.X, p.Y, cw, ch, body, click); b.MouseRightButtonUp += delegate(object o, MouseButtonEventArgs e) { e.Handled = true; WidgetMenu(kind, e.GetPosition(W)); }; }
     }
 

@@ -23,7 +23,7 @@ To remove it, use Windows Settings > Apps, or run `Uninstall.exe` in `%LOCALAPPD
 ## Make it yours
 
 - **Wallpapers that move:** Hearts, Blossom, Together, Rain, Moon Cat, Ducks, Floating and Mist. They follow the mouse a little and stop while a window covers them.
-- **Text:** choose the font, size, thickness, letter edges, line spacing and kerning. Letter and word spacing work with the ashikuOS font.
+- **Text:** choose the font, size, thickness, letter edges, line spacing and kerning. Letter and word spacing work with ashikuOS, Inter, Poppins and Rubik.
 - **Widgets:** clock (analog or digital), date, computer, calendar, note, photo and battery. Right-click a widget to change, move or remove it.
 - **Startup and lock screen:** a dark startup screen with a soft tune, and an optional matching lock screen picture.
 - **Light mode** for slower computers, in System Settings > General. It turns itself on with 2 processor cores or about 4 GB of memory.
@@ -66,6 +66,6 @@ ashikuOS is free. If it made your day nicer, you can buy me a cup of coffee:
 
 ## Licence
 
-Code: [MIT](LICENSE). The interface fonts are made from Inter by `tools/make-fonts.py` and keep its licence, in `data/fonts`. The "Ai" logo belongs to Ashikul Islam and is not covered by the MIT licence. The bKash, Nagad, Upay and PayPal logos belong to their owners and are shown only to point to those services.
+Code: [MIT](LICENSE). The interface fonts are made from Inter by `tools/make-fonts.py` and keep its licence, in `data/fonts`. Inter, Poppins and Rubik come along unchanged under the SIL Open Font License, each with its licence in its own folder there. The "Ai" logo belongs to Ashikul Islam and is not covered by the MIT licence. The bKash, Nagad, Upay and PayPal logos belong to their owners and are shown only to point to those services.
 
 Made by [Ashikul Islam](https://ashikul.info/).

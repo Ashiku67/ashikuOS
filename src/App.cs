@@ -13,14 +13,14 @@ using System.Windows.Threading;
 
 [assembly: System.Reflection.AssemblyTitle("ashikuOS launcher")]
 [assembly: System.Reflection.AssemblyProduct("ashikuOS")]
-[assembly: System.Reflection.AssemblyVersion("2.4.0.0")]
-[assembly: System.Reflection.AssemblyFileVersion("2.4.0.0")]
+[assembly: System.Reflection.AssemblyVersion("2.5.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("2.5.0.0")]
 
 namespace AshikuOS
 {
     static class App
     {
-        public const string Version = "2.4"; public static bool Test; public static double S = 1; public static readonly uint Pid = (uint)Process.GetCurrentProcess().Id;
+        public const string Version = "2.5"; public static bool Test; public static double S = 1; public static readonly uint Pid = (uint)Process.GetCurrentProcess().Id;
         public static Dock Dock; static readonly List<MenuBar> bars = new List<MenuBar>(); public static List<MenuBar> Bars { get { return bars; } } static AppBar dockStrip; static readonly List<Desk> desks = new List<Desk>(); static DateTime iconDay = DateTime.Today; static readonly List<AppBar> strips = new List<AppBar>(); static Application app; static DispatcherTimer tick; static bool keepTaskbar, quitting; static uint cmdMsg, tbMsg; static string file; static string[] frameTest; static int netTick; static IntPtr hot; const string SinkName = "ashikuOS.sink"; static HwndSource sink;
         public static string SpotKey = "Alt+Space";
         static readonly string Exe = typeof(App).Assembly.Location;
@@ -37,7 +37,7 @@ namespace AshikuOS
             if (Test && a[1].EndsWith("dark")) UI.Dark = true;
             cmdMsg = N.RegisterWindowMessage("ashikuOS.command"); tbMsg = N.RegisterWindowMessage("TaskbarCreated");
             bool first = true; Mutex mx = Test || frameTest != null ? null : new Mutex(true, "ashikuOS.single", out first);
-            if (!first) { int c = a.Contains("--quit") ? 1 : a.Contains("--spotlight") ? 2 : a.Contains("--mission") ? 4 : a.Contains("--finder") ? 5 : a.Contains("--genie") ? 6 : a.Contains("--measure") ? 7 : 3; IntPtr arg = c == 6 ? (IntPtr)long.Parse(a[1]) : IntPtr.Zero; IntPtr to = N.FindWindow(null, SinkName); if (c > 1) N.AllowSetForegroundWindow(-1); N.PostMessage(to, cmdMsg, (IntPtr)c, arg); return 0; }
+            if (!first) { int c = a.Contains("--quit") ? 1 : a.Contains("--spotlight") ? 2 : a.Contains("--mission") ? 4 : a.Contains("--finder") ? 5 : a.Contains("--genie") ? 6 : a.Contains("--measure") ? 7 : a.Contains("--settings") ? 8 : 3; IntPtr arg = c == 6 ? (IntPtr)long.Parse(a[1]) : IntPtr.Zero; IntPtr to = N.FindWindow(null, SinkName); if (c > 1) N.AllowSetForegroundWindow(-1); N.PostMessage(to, cmdMsg, (IntPtr)c, arg); return 0; }
             if (a.Contains("--quit")) return 0;
             keepTaskbar = a.Contains("--keep-taskbar"); app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
             app.DispatcherUnhandledException += delegate(object s, DispatcherUnhandledExceptionEventArgs e) { Conf.Log(e.Exception); e.Handled = true; if (Test) app.Shutdown(1); };
@@ -100,7 +100,7 @@ namespace AshikuOS
         static IntPtr Hook(IntPtr h, int m, IntPtr w, IntPtr l, ref bool done)
         {
             if (m == 0x312) { if ((int)w == 1) Spotlight(); else Launchpad(); done = true; }
-            else if ((uint)m == cmdMsg) { int c = (int)w; if (c == 1) app.Dispatcher.BeginInvoke((Action)Quit); else if (c == 2) Spotlight(); else if (c == 4) Mission.Toggle(); else if (c == 5) FinderWin.Open(); else if (c == 7) Feel.Measure(); else if (c == 6) { if (N.IsIconic(l)) Genie.Restore(l); else Genie.Minimize(l); } else Launchpad(); done = true; }
+            else if ((uint)m == cmdMsg) { int c = (int)w; if (c == 1) app.Dispatcher.BeginInvoke((Action)Quit); else if (c == 2) Spotlight(); else if (c == 4) Mission.Toggle(); else if (c == 5) FinderWin.Open(); else if (c == 7) Feel.Measure(); else if (c == 8) SettingsWin.Open("Text"); else if (c == 6) { if (N.IsIconic(l)) Genie.Restore(l); else Genie.Minimize(l); } else Launchpad(); done = true; }
             else if ((uint)m == tbMsg) { foreach (var s in strips) s.Reset(); if (!keepTaskbar) Taskbar.Hide(); }
             return IntPtr.Zero;
         }

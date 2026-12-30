@@ -14,10 +14,13 @@ namespace AshikuOS
     static class Lettering
     {
         public const string Own = "ashikuOS";
-        static readonly string[] list = { "Segoe UI Variable Text", "Segoe UI", "Arial", "Verdana", "Tahoma", "Calibri", "Trebuchet MS" };
+        static readonly string[] list = { "Segoe UI Variable Text", "Segoe UI", "Arial", "Trebuchet MS" };
         const string Rest = "Segoe UI Variable Text, Segoe UI, Nirmala UI"; static string Folder { get { return Path.Combine(Conf.Dir, "fonts"); } }
-        public static IEnumerable<string> All() { var have = new HashSet<string>(Fonts.SystemFontFamilies.Select(f => f.Source), StringComparer.OrdinalIgnoreCase); return new[] { Own }.Concat(list.Where(z => have.Contains(z) || z.StartsWith("Segoe UI Variable") && have.Contains("Segoe UI Variable"))); }
-        public static string Name { get { return Conf.Get("font", Own); } }
+        public static IEnumerable<string> All() { var have = new HashSet<string>(Fonts.SystemFontFamilies.Select(f => f.Source), StringComparer.OrdinalIgnoreCase); return new[] { Own }.Concat(Bundled).Concat(list.Where(z => have.Contains(z) || z.StartsWith("Segoe UI Variable") && have.Contains("Segoe UI Variable"))); }
+        // Open fonts that come along: one folder in data/fonts for each, named after the font.
+        static IEnumerable<string> Bundled { get { try { return Directory.GetDirectories(Folder).Where(d => Directory.GetFiles(d, "*.ttf").Length > 0).Select(d => Path.GetFileName(d)).OrderBy(z => z).ToList(); } catch { return new string[0]; } } }
+        static bool Comes(string n) { return n != Own && Directory.Exists(Path.Combine(Folder, n)); }
+        public static string Name { get { string n = Conf.Get("font", Own); return n == Own || Array.IndexOf(list, n) >= 0 || Comes(n) ? n : Own; } }
         public static int Step { get { return (int)Conf.Num("textsize", 0); } }
         public static int Weight { get { return (int)Conf.Num("textweight", 1); } }
         // Shares of the letter height: how much is added after every letter, and to every gap between words.
@@ -25,26 +28,30 @@ namespace AshikuOS
         public static double Word { get { return Conf.Num("word", 0); } }
         public static double Line { get { return Conf.Num("leading", 1.2); } }
         public static bool Kern { get { return Conf.Get("kern", "1") == "1"; } }
-        // Smooth softens every edge, as a Mac does. Crisp fits letters to whole pixels, which can look stepped on a 1080p screen.
-        public static bool Smooth { get { return Conf.Get("smooth", "1") == "1"; } }
-        public static void Edge(DependencyObject o) { TextOptions.SetTextHintingMode(o, Smooth ? TextHintingMode.Animated : TextHintingMode.Fixed); TextOptions.SetTextRenderingMode(o, TextRenderingMode.Grayscale); }
-        public static bool Spaced { get { return Name == Own; } }
+        // Clear uses the three coloured parts of every pixel, so letters are sharp and even. Smooth softens every edge, as a Mac does.
+        // Crisp uses whole pixels only, which can look stepped on a 1080p screen.
+        public static readonly string[] Edges = { "Clear", "Smooth", "Crisp" };
+        public static int EdgeNo { get { return Math.Max(0, Array.IndexOf(Edges, Conf.Get("edges", "Clear"))); } }
+        public static void Edge(DependencyObject o) { int k = EdgeNo; TextOptions.SetTextHintingMode(o, k == 1 ? TextHintingMode.Animated : TextHintingMode.Fixed); TextOptions.SetTextRenderingMode(o, k == 0 ? TextRenderingMode.ClearType : TextRenderingMode.Grayscale); /* text always lies on something solid here, also in windows with round corners */ RenderOptions.SetClearTypeHint(o, k == 0 ? ClearTypeHint.Enabled : ClearTypeHint.Auto); }
+        public static bool Spaced { get { return Name == Own || Comes(Name); } }
 
         public static FontFamily Family(string name, string cut)
         {
-            if (name != Own) return new FontFamily(name + ", " + Rest); string d = Folder; if (!File.Exists(Path.Combine(d, "ashikuOS" + cut + "-Regular.ttf"))) return new FontFamily("Inter, " + Rest);
-            if (Math.Abs(Letter) > .001 || Math.Abs(Word) > .001) try { d = Spread(); } catch (Exception e) { Conf.Log(e); d = Folder; } return new FontFamily(new Uri(d + "\\"), "./#ashikuOS " + cut + ", " + Rest);
+            string d = Folder; if (Comes(name)) { d = Path.Combine(d, name); if (name == Name && (Math.Abs(Letter) > .001 || Math.Abs(Word) > .001)) try { d = Spread(d, name + "_"); } catch (Exception e) { Conf.Log(e); } return new FontFamily(new Uri(d + "\\"), "./#" + name + ", " + Rest); }
+            if (name != Own) return new FontFamily(name + ", " + Rest); if (!File.Exists(Path.Combine(d, "ashikuOS" + cut + "-Regular.ttf"))) return new FontFamily("Inter, " + Rest);
+            if (Math.Abs(Letter) > .001 || Math.Abs(Word) > .001) try { d = Spread(Folder, ""); } catch (Exception e) { Conf.Log(e); d = Folder; } return new FontFamily(new Uri(d + "\\"), "./#ashikuOS " + cut + ", " + Rest);
         }
-        public static void Reset() { foreach (var p in new[] { "font=" + Own, "textsize=0", "textweight=1", "letter=0", "word=0", "leading=1.2", "kern=1", "smooth=1" }) { int i = p.IndexOf('='); Conf.Set(p.Substring(0, i), p.Substring(i + 1)); } }
+        public static void Reset() { foreach (var p in new[] { "font=" + Own, "textsize=0", "textweight=1", "letter=0", "word=0", "leading=1.2", "kern=1", "edges=Clear" }) { int i = p.IndexOf('='); Conf.Set(p.Substring(0, i), p.Substring(i + 1)); } }
         public static void Dress(TextBlock t) { Edge(t); if (!Kern) Typography.SetKerning(t, false); if (Line > 1.21) { t.LineStackingStrategy = LineStackingStrategy.MaxHeight; t.LineHeight = t.FontSize * Line; } }
 
         // This text engine has no setting for letter or word spacing, so the spacing is put into a private copy of our own font.
-        static string Spread()
+        static string Key { get { return Math.Round(Letter * 1000) + "_" + Math.Round(Word * 1000); } }
+        static string Spread(string from, string pre)
         {
-            string root = Path.Combine(Conf.Dir, "spaced"), d = Path.Combine(root, Math.Round(Letter * 1000) + "_" + Math.Round(Word * 1000)); if (Directory.Exists(d) && Directory.GetFiles(d, "*.ttf").Length >= Directory.GetFiles(Folder, "*.ttf").Length) return d; Directory.CreateDirectory(d);
-            foreach (string f in Directory.GetFiles(Folder, "*.ttf")) File.WriteAllBytes(Path.Combine(d, Path.GetFileName(f)), Respace(File.ReadAllBytes(f), Letter, Word)); return d;
+            string root = Path.Combine(Conf.Dir, "spaced"), d = Path.Combine(root, pre + Key); if (Directory.Exists(d) && Directory.GetFiles(d, "*.ttf").Length >= Directory.GetFiles(from, "*.ttf").Length) return d; Directory.CreateDirectory(d);
+            foreach (string f in Directory.GetFiles(from, "*.ttf")) File.WriteAllBytes(Path.Combine(d, Path.GetFileName(f)), Respace(File.ReadAllBytes(f), Letter, Word)); return d;
         }
-        public static void Tidy() { try { string root = Path.Combine(Conf.Dir, "spaced"), now = Math.Round(Letter * 1000) + "_" + Math.Round(Word * 1000); if (Directory.Exists(root)) foreach (string d in Directory.GetDirectories(root)) if (Path.GetFileName(d) != now) try { Directory.Delete(d, true); } catch { } } catch { } }
+        public static void Tidy() { try { string root = Path.Combine(Conf.Dir, "spaced"), now = Key; if (Directory.Exists(root)) foreach (string d in Directory.GetDirectories(root)) if (!Path.GetFileName(d).EndsWith(now)) try { Directory.Delete(d, true); } catch { } } catch { } }
         static int U2(byte[] b, int i) { return b[i] << 8 | b[i + 1]; }
         static uint U4(byte[] b, int i) { return (uint)U2(b, i) << 16 | (uint)U2(b, i + 2); }
         static void P2(byte[] b, int i, int v) { b[i] = (byte)(v >> 8); b[i + 1] = (byte)v; }
