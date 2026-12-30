@@ -19,11 +19,11 @@ namespace AshikuOS
     // Original layered-hills wallpapers, painted in code. The real Windows wallpaper is never changed.
     static class Wallpapers
     {
-        public static readonly string[] Names = { "Lake", "Morning", "Sunset", "Dunes", "Glow", "Ribbon", "Tide", "Dusk", "Dawn", "Windows" };
+        public static readonly string[] Names = { "Lake", "Morning", "Sunset", "Dunes", "Glow", "Ribbon", "Hearts", "Blossom", "Together", "Rain", "Moon Cat", "Ducks", "Floating", "Mist", "Tide", "Dusk", "Dawn", "Windows" };
         // Photographs that come with Windows 11, read from where Windows keeps them.
         static readonly Dictionary<string, string> photo = new Dictionary<string, string> { { "Lake", @"ThemeC\img29.jpg" }, { "Morning", @"ThemeC\img28.jpg" }, { "Sunset", @"ThemeC\img30.jpg" }, { "Dunes", @"ThemeC\img31.jpg" }, { "Glow", @"ThemeA\img20.jpg" }, { "Ribbon", @"ThemeB\img26.jpg" } };
         static string FileOf(string n) { string p; if (n == "Mine") return Conf.Get("wallfile", ""); if (n == "Windows") return N.Wallpaper(); return photo.TryGetValue(n, out p) ? System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), @"Web\Wallpaper", p) : null; }
-        static bool Has(string n) { string f = FileOf(n); return f == null ? pal.ContainsKey(n) : File.Exists(f); }
+        static bool Has(string n) { string f = FileOf(n); return f == null ? pal.ContainsKey(n) || Scenes.Has(n) : File.Exists(f); }
         public static string Current { get { string c = Conf.Get("wall", "Lake"); return c == "Windows" || Has(c) ? c : "Tide"; } }
         public static IEnumerable<string> All() { return Names.Concat(new[] { "Mine" }).Where(Has); }
         static BitmapSource Read(string f, int w) { try { var b = new BitmapImage(); b.BeginInit(); b.CacheOption = BitmapCacheOption.OnLoad; b.CreateOptions = BitmapCreateOptions.IgnoreImageCache; b.DecodePixelWidth = w; b.UriSource = new Uri(f); b.EndInit(); b.Freeze(); return b; } catch { return null; } }
@@ -34,7 +34,7 @@ namespace AshikuOS
             { "Dawn", new[] { "#F7C9B8", "#FBE6D2", "#F9B9A8", "#F2937F", "#F6A6B5", "#E0708C", "#C98BD0", "#8F5DBB", "#8FA8F0", "#4F6FD6", "#79C7F0", "#3283CF", "#A5E6E0", "#3FA6B8" } } };
         public static BitmapSource Paint(string name, int w, int h)
         {
-            string own = FileOf(name); if (own != null) return Read(own, w);
+            if (Scenes.Has(name)) return Scenes.Paint(name, w, h); string own = FileOf(name); if (own != null) return Read(own, w);
             string file = System.IO.Path.Combine(Conf.Dir, "wall-" + name + "-" + w + "x" + h + ".png"); if (File.Exists(file)) try { var b = new BitmapImage(); b.BeginInit(); b.CacheOption = BitmapCacheOption.OnLoad; b.UriSource = new Uri(file); b.EndInit(); b.Freeze(); return b; } catch { }
             var c = pal[name].Select(Icons.C).Select(q => new[] { (double)q.B, q.G, q.R }).ToArray(); int n = c.Length / 2 - 1; var px = new byte[w * h * 4]; double[] ba = { .34, .46, .57, .69, .81, .93 }, am = { .13, .12, .14, .11, .12, .09 }, ph = { .4, 2.5, 4.4, .9, 3.3, 5.4 }, fr = { 3.1, 3.7, 2.9, 4.1, 3.3, 3.9 };
             Parallel.For(0, w, x =>
@@ -60,7 +60,7 @@ namespace AshikuOS
     // A window that lives under everything else and shows the wallpaper, the files on the desktop and the widgets.
     class Desk
     {
-        public readonly Window W; readonly System.Windows.Forms.Screen scr; readonly Canvas cv = new Canvas(); readonly Canvas files = new Canvas(), wid = new Canvas(); readonly List<Tile> tiles = new List<Tile>(); readonly List<FileSystemWatcher> fw = new List<FileSystemWatcher>(); readonly DispatcherTimer soon, beat; readonly double w, h; Action tick; readonly Image wall; bool bare;
+        public readonly Window W; readonly System.Windows.Forms.Screen scr; readonly Canvas cv = new Canvas(); readonly Canvas files = new Canvas(), wid = new Canvas(); readonly List<Tile> tiles = new List<Tile>(); readonly List<FileSystemWatcher> fw = new List<FileSystemWatcher>(); readonly DispatcherTimer soon, beat; readonly double w, h; Action tick; readonly Image wall; bool bare; int beats;
         static readonly string Mine = App.DemoDesk ?? Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), All = App.DemoDesk == null ? Environment.GetFolderPath(Environment.SpecialFolder.CommonDesktopDirectory) : App.DemoDesk + "\\none";
         [StructLayout(LayoutKind.Sequential)] struct WPOS { public IntPtr h, after; public int x, y, cx, cy; public uint f; }
 
@@ -69,18 +69,28 @@ namespace AshikuOS
             scr = s; w = s.Bounds.Width / App.S; h = s.Bounds.Height / App.S; W = new Window { WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false, ShowActivated = false, Title = "ashikuOS desktop", Width = w, Height = h, WindowStartupLocation = WindowStartupLocation.Manual, Background = Brushes.Black, FontFamily = UI.Font, UseLayoutRounding = true, AllowDrop = true, Content = cv };
             UI.Place(W, s.Bounds.Left / App.S, s.Bounds.Top / App.S); N.NoActivate(W); HwndSource.FromHwnd(new WindowInteropHelper(W).Handle).AddHook(Stay); wall = new Image { Width = w, Height = h, Stretch = Stretch.UniformToFill }; cv.Children.Add(wall); cv.Children.Add(wid); cv.Children.Add(files); Paper();
             cv.Background = Brushes.Transparent; cv.MouseLeftButtonUp += delegate { if (bare && Conf.Get("reveal", "0") == "1") Feel.Reveal(); bare = false; }; cv.MouseLeftButtonDown += delegate { bare = Pop.Current == null; Pop.CloseAll(); foreach (var t in tiles) t.Select(false); }; cv.MouseRightButtonUp += delegate(object o, MouseButtonEventArgs e) { Blank(e.GetPosition(W)); }; W.Drop += delegate(object o, DragEventArgs e) { FileOps.Drop(e, Mine); };
-            soon = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) }; soon.Tick += delegate { soon.Stop(); Files(); }; beat = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) }; beat.Tick += delegate { if (tick != null) tick(); };
+            soon = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) }; soon.Tick += delegate { soon.Stop(); Files(); }; beat = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) }; beat.Tick += delegate { if (tick != null && (!App.Light || ++beats % 5 == 0)) tick(); };
             if (!s.Primary) return; Files(); Widgets(); beat.Start(); foreach (string d in new[] { Mine, All }) try { var f = new FileSystemWatcher(d); FileSystemEventHandler ch = delegate { W.Dispatcher.BeginInvoke((Action)delegate { soon.Stop(); soon.Start(); }); }; f.Created += ch; f.Deleted += ch; f.Renamed += (a, b) => ch(a, b); f.EnableRaisingEvents = true; fw.Add(f); } catch { }
         }
         static IntPtr Stay(IntPtr h, int m, IntPtr wp, IntPtr lp, ref bool done) { if (m == 0x46) { var p = (WPOS)Marshal.PtrToStructure(lp, typeof(WPOS)); p.after = (IntPtr)1; p.f &= ~4u; Marshal.StructureToPtr(p, lp, false); } return IntPtr.Zero; }
         public void Show() { W.Show(); N.SetWindowPos(new WindowInteropHelper(W).Handle, (IntPtr)1, 0, 0, 0, 0, 0x13); }
-        public void Paper() { wall.Source = UI.WallFull; }
-        public void Close() { soon.Stop(); beat.Stop(); foreach (var f in fw) f.Dispose(); W.Close(); }
+        Scenes.Live live; string scene = "";
+        static bool Moves { get { return Conf.Get("motion", "1") == "1" && !App.Light && !App.Test; } }
+        public void Paper()
+        {
+            string n = Moves && Scenes.Has(Wallpapers.Current) ? Wallpapers.Current : ""; if (n != scene) { scene = n; if (live != null) { live.End(); cv.Children.Remove(live.View); live = null; } if (n == "") Scenes.Live.Forget(); if (n != "") { live = new Scenes.Live(n, new Rect(scr.Bounds.Left / App.S, scr.Bounds.Top / App.S, w, h)); cv.Children.Insert(1, live.View); live.Go(true); } } wall.Source = live == null ? UI.WallFull : null;
+        }
+        // Pauses a moving wallpaper while one window hides nearly all of it.
+        public void Watch(List<Win> open)
+        {
+            if (live == null) return; var a = scr.Bounds; bool hid = false; foreach (var z in open) { RECT r; if (N.IsIconic(z.H) || !N.GetWindowRect(z.H, out r)) continue; double x = Math.Min(r.R, a.Right) - Math.Max(r.L, a.Left), y = Math.Min(r.B, a.Bottom) - Math.Max(r.T, a.Top); if (x > 0 && y > 0 && x * y > a.Width * (double)a.Height * .85) { hid = true; break; } } live.Go(!hid);
+        }
+        public void Close() { if (live != null) live.End(); soon.Stop(); beat.Stop(); foreach (var f in fw) f.Dispose(); W.Close(); }
         public void Restyle() { Paper(); if (scr.Primary) { Files(); Widgets(); } }
 
         void Blank(Point p)
         {
-            Pop.Menu(new[] { new MItem("New Folder", "", delegate { string n = FileOps.NewFolder(Mine); if (n != null) { Files(); var t = tiles.FirstOrDefault(z => z.F.Path == n); if (t != null) { N.SetForegroundWindow(new WindowInteropHelper(W).Handle); W.Activate(); t.Rename(); } } }), new MItem("Paste", "", delegate { FileOps.Paste(Mine); }), Dialogs.Refresh ? new MItem("Refresh", "", delegate { Files(); }) : null, MItem.S, new MItem("Change Wallpaper…", "", delegate { SettingsWin.Open("Wallpaper"); }), new MItem("Show Widgets", "", delegate { Conf.Set("widgets", Conf.Get("widgets", "1") == "1" ? "0" : "1"); Widgets(); }) { Check = Conf.Get("widgets", "1") == "1" }, MItem.S, new MItem("Open Desktop in Finder", "", delegate { FinderWin.Open(Mine); }) }.Where(z => z != null).ToArray()).ShowAt(p.X + ((Point)W.Tag).X, p.Y + ((Point)W.Tag).Y);
+            Pop.Menu(new[] { new MItem("New Folder", "", delegate { string n = FileOps.NewFolder(Mine); if (n != null) { Files(); var t = tiles.FirstOrDefault(z => z.F.Path == n); if (t != null) { N.SetForegroundWindow(new WindowInteropHelper(W).Handle); W.Activate(); t.Rename(); } } }), new MItem("Paste", "", delegate { FileOps.Paste(Mine); }), Dialogs.Refresh ? new MItem("Refresh", "", delegate { Files(); }) : null, MItem.S, new MItem("Change Wallpaper…", "", delegate { SettingsWin.Open("Wallpaper"); }), new MItem("Edit Widgets…", "", delegate { SettingsWin.Open("Widgets"); }), new MItem("Show Widgets", "", delegate { Conf.Set("widgets", Conf.Get("widgets", "1") == "1" ? "0" : "1"); Widgets(); }) { Check = Conf.Get("widgets", "1") == "1" }, MItem.S, new MItem("Open Desktop in Finder", "", delegate { FinderWin.Open(Mine); }) }.Where(z => z != null).ToArray()).ShowAt(p.X + ((Point)W.Tag).X, p.Y + ((Point)W.Tag).Y);
         }
 
         // Files run down the right-hand side, newest column to the left, as on a Mac.
@@ -89,7 +99,7 @@ namespace AshikuOS
             files.Children.Clear(); tiles.Clear(); var l = new List<FI>(); foreach (string d in new[] { Mine, All }) try { l.AddRange(FI.In(d)); } catch { } const double cw = 118, ch = 116; double y0 = 40; int rows = Math.Max(1, (int)((h - y0 - 100) / ch)), i = 0;
             foreach (var f in l.OrderBy(z => z.Dir ? 0 : z.Name.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase) ? 2 : 1).ThenBy(z => z.Shown))
             {
-                var t = new Tile(f, 64, true); Canvas.SetLeft(t, w - 124 - (i / rows) * cw); Canvas.SetTop(t, y0 + (i % rows) * ch); i++; tiles.Add(t); files.Children.Add(t); Point at = new Point(); bool armed = false; var g = f;
+                var t = new Tile(f, 64, true); /* kept as a picture, so a moving wallpaper does not redraw the shadows */ if (live != null) t.CacheMode = new BitmapCache(App.S) { SnapsToDevicePixels = true }; Canvas.SetLeft(t, w - 124 - (i / rows) * cw); Canvas.SetTop(t, y0 + (i % rows) * ch); i++; tiles.Add(t); files.Children.Add(t); Point at = new Point(); bool armed = false; var g = f;
                 t.MouseLeftButtonDown += delegate(object o, MouseButtonEventArgs e) { e.Handled = true; Pop.CloseAll(); foreach (var z in tiles) z.Select(z == t); at = e.GetPosition(cv); armed = true; if (e.ClickCount == 2) { armed = false; g.Open(); } };
                 t.MouseMove += delegate(object o, MouseEventArgs e) { if (!armed || e.LeftButton != MouseButtonState.Pressed || (e.GetPosition(cv) - at).Length < 8) return; armed = false; DragDrop.DoDragDrop(t, new DataObject(DataFormats.FileDrop, new[] { g.Path }), DragDropEffects.Copy | DragDropEffects.Move); };
                 t.MouseRightButtonUp += delegate(object o, MouseButtonEventArgs e) { e.Handled = true; foreach (var z in tiles) z.Select(z == t); var p = e.GetPosition(W); Pop.Menu(FileOps.Menu(new List<FI> { g }, delegate { N.SetForegroundWindow(new WindowInteropHelper(W).Handle); W.Activate(); t.Rename(); })).ShowAt(p.X + ((Point)W.Tag).X, p.Y + ((Point)W.Tag).Y); };
@@ -104,28 +114,91 @@ namespace AshikuOS
 
         Border Card(double x, double y, double cw, double ch, UIElement body, Action click)
         {
-            var g = new Grid { Width = cw, Height = ch }; var cr = new CornerRadius(22); g.Children.Add(new Border { CornerRadius = cr, Background = UI.WallGlass(x, y, cw, ch), Effect = new DropShadowEffect { BlurRadius = 18, ShadowDepth = 4, Direction = 270, Opacity = .22 } }); g.Children.Add(new Border { CornerRadius = cr, Background = UI.Tint }); g.Children.Add(new Border { CornerRadius = cr, Background = UI.Sheen, BorderBrush = UI.Rim, BorderThickness = new Thickness(1) }); g.Children.Add(body);
+            var g = new Grid { Width = cw, Height = ch }; var cr = new CornerRadius(22); /* drawn once and kept, so the ticking clock does not redraw the shadow and glass */ var under = new Grid { CacheMode = new BitmapCache(App.S), IsHitTestVisible = false }; g.Children.Add(under); under.Children.Add(new Border { CornerRadius = cr, Background = UI.WallGlass(x, y, cw, ch), Effect = new DropShadowEffect { BlurRadius = 18, ShadowDepth = 4, Direction = 270, Opacity = .22 } }); under.Children.Add(new Border { CornerRadius = cr, Background = UI.Tint }); under.Children.Add(new Border { CornerRadius = cr, Background = UI.Sheen, BorderBrush = UI.Rim, BorderThickness = new Thickness(1) }); g.Children.Add(body);
             var b = new Border { Child = g, Background = Brushes.Transparent }; bool dn = false; b.MouseLeftButtonDown += delegate(object o, MouseButtonEventArgs e) { e.Handled = true; dn = Pop.Current == null; Pop.CloseAll(); foreach (var t in tiles) t.Select(false); g.Opacity = .82; }; b.MouseLeave += delegate { g.Opacity = 1; dn = false; }; b.MouseLeftButtonUp += delegate(object o, MouseButtonEventArgs e) { e.Handled = true; g.Opacity = 1; if (dn) click(); dn = false; }; Canvas.SetLeft(b, x); Canvas.SetTop(b, y); wid.Children.Add(b); return b;
         }
-        void Widgets()
+        // The widgets there are, in the order Settings shows them. The user's own list is kept in "widgetlist".
+        public static readonly string[] Kinds = { "Clock", "Date", "Computer", "Calendar", "Note", "Photo", "Battery" };
+        public static List<string> Chosen { get { return Conf.Get("widgetlist", "Clock,Date,Computer").Split(',').Where(z => Kinds.Contains(z)).Distinct().ToList(); } }
+        public static void Choose(string k, bool on) { var l = Chosen; l.Remove(k); if (on) l.Add(k); Conf.Set("widgetlist", string.Join(",", l)); if (on) Conf.Set("widgets", "1"); App.Rewidget(); }
+        static void Earlier(string k, int by) { var l = Chosen; int i = l.IndexOf(k), j = i + by; if (i < 0 || j < 0 || j >= l.Count) return; l[i] = l[j]; l[j] = k; Conf.Set("widgetlist", string.Join(",", l)); App.Rewidget(); }
+        void WidgetMenu(string kind, Point p)
         {
-            wid.Children.Clear(); tick = null; if (Conf.Get("widgets", "1") != "1") return; const double A = 164, G = 16; double x = 26, y = 48; var ic = System.Globalization.CultureInfo.InvariantCulture;
-            var face = new Canvas { Width = A, Height = A }; var dial = new Ellipse { Width = 132, Height = 132, Fill = UI.B(UI.Dark ? "#E61C1D21" : "#F2FFFFFF") }; Canvas.SetLeft(dial, 16); Canvas.SetTop(dial, 16); face.Children.Add(dial);
-            for (int i = 1; i <= 12; i++) { double a = i * Math.PI / 6; var t = UI.T(i.ToString(), 13, UI.Text, FontWeights.SemiBold); t.Measure(new Size(50, 50)); Canvas.SetLeft(t, 82 + 53 * Math.Sin(a) - t.DesiredSize.Width / 2); Canvas.SetTop(t, 82 - 53 * Math.Cos(a) - t.DesiredSize.Height / 2); face.Children.Add(t); }
-            Func<double, double, Brush, Line> hand = (len, th, br) => { var l = new Line { X1 = 82, Y1 = 82 + (th < 2 ? 10 : 0), X2 = 82, Y2 = 82 - len, Stroke = br, StrokeThickness = th, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, RenderTransform = new RotateTransform(0, 82, 82) }; face.Children.Add(l); return l; }; var hh = hand(32, 4.5, UI.Text); var mm = hand(47, 3.5, UI.Text); var ss = hand(50, 1.4, UI.B("#FF9500")); var pin = new Ellipse { Width = 7, Height = 7, Fill = UI.B("#FF9500") }; Canvas.SetLeft(pin, 78.5); Canvas.SetTop(pin, 78.5); face.Children.Add(pin); Action<string> run = nme => { var c = Apps.All.FirstOrDefault(z => z.Name == nme); if (c != null) c.Launch(); }; Card(x, y, A, A, face, () => run("Clock"));
-
-            var cal = new StackPanel { Margin = new Thickness(18, 15, 14, 10) }; var wd = UI.T("", 12, UI.B("#FF3B30"), FontWeights.Bold); var dn = UI.T("", 58, UI.Text, FontWeights.Light); dn.Margin = new Thickness(-2, -8, 0, 0); var mo = UI.T("", 13, UI.Sub, FontWeights.Medium); cal.Children.Add(wd); cal.Children.Add(dn); cal.Children.Add(mo); Card(x + A + G, y, A, A, cal, () => CalendarPop.Make().ShowAt(x + A + G + ((Point)W.Tag).X, y + A + 8 + ((Point)W.Tag).Y));
-
-            var sys = new Grid { Margin = new Thickness(14, 0, 14, 0) }; var arcs = new System.Windows.Shapes.Path[3]; var pc = new TextBlock[3]; string[] nm = { "CPU", "Memory", "Disk" }, cl = { "#30D158", "#0A84FF", "#FF9F0A" };
-            for (int i = 0; i < 3; i++) { sys.ColumnDefinitions.Add(new ColumnDefinition()); var c = new Canvas { Width = 72, Height = 72, HorizontalAlignment = HorizontalAlignment.Center }; c.Children.Add(new Ellipse { Width = 72, Height = 72, Stroke = UI.B(UI.Dark ? "#26FFFFFF" : "#18000000"), StrokeThickness = 7 }); arcs[i] = new System.Windows.Shapes.Path { Stroke = UI.B(cl[i]), StrokeThickness = 7, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round }; c.Children.Add(arcs[i]); pc[i] = UI.T("", 15, UI.Text, FontWeights.SemiBold); pc[i].Width = 72; pc[i].TextAlignment = TextAlignment.Center; Canvas.SetTop(pc[i], 25); c.Children.Add(pc[i]); var v = new StackPanel { VerticalAlignment = VerticalAlignment.Center }; v.Children.Add(c); var t = UI.T(nm[i], 11.5, UI.Sub, FontWeights.Medium); t.HorizontalAlignment = HorizontalAlignment.Center; t.Margin = new Thickness(0, 8, 0, 0); v.Children.Add(t); Grid.SetColumn(v, i); sys.Children.Add(v); }
-            Card(x, y + A + G, A * 2 + G, 130, sys, () => run("Task Manager")); int beatN = 0;
-            tick = delegate
-            {
-                var n = DateTime.Now; ((RotateTransform)hh.RenderTransform).Angle = (n.Hour % 12 + n.Minute / 60.0) * 30; ((RotateTransform)mm.RenderTransform).Angle = (n.Minute + n.Second / 60.0) * 6; ((RotateTransform)ss.RenderTransform).Angle = n.Second * 6; wd.Text = n.ToString("dddd", ic).ToUpperInvariant(); dn.Text = n.Day.ToString(); mo.Text = n.ToString("MMMM yyyy", ic); if (beatN++ % 3 != 0) return;
-                var m = new MEM(); GlobalMemoryStatusEx(m); double dk = 0; try { var d = new DriveInfo(System.IO.Path.GetPathRoot(Environment.SystemDirectory)); dk = 1 - d.AvailableFreeSpace / (double)d.TotalSize; } catch { } double[] q = { Cpu(), m.load / 100.0, dk };
-                for (int i = 0; i < 3; i++) { double a = Math.Max(.01, Math.Min(.995, q[i])) * 2 * Math.PI; var e = new Point(36 + 32.5 * Math.Sin(a), 36 - 32.5 * Math.Cos(a)); arcs[i].Data = new PathGeometry(new[] { new PathFigure(new Point(36, 3.5), new[] { new ArcSegment(e, new Size(32.5, 32.5), 0, a > Math.PI, SweepDirection.Clockwise, true) }, false) }); pc[i].Text = Math.Round(q[i] * 100) + "%"; }
-            }; tick();
+            var m = new List<MItem>(); bool dig = Conf.Get("clockface", "analog") == "digital"; Action<string> face = f => { Conf.Set("clockface", f); App.Rewidget(); };
+            if (kind == "Clock") { m.Add(new MItem("Analog", "", delegate { face("analog"); }) { Check = !dig }); m.Add(new MItem("Digital", "", delegate { face("digital"); }) { Check = dig }); m.Add(MItem.S); } if (kind == "Note") { m.Add(new MItem("Edit Note…", "", EditNote)); m.Add(MItem.S); } if (kind == "Photo") { m.Add(new MItem("Choose Photo…", "", PickPhoto)); m.Add(MItem.S); }
+            var l = Chosen; if (l.IndexOf(kind) > 0) m.Add(new MItem("Move Earlier", "", delegate { Earlier(kind, -1); })); if (l.IndexOf(kind) < l.Count - 1) m.Add(new MItem("Move Later", "", delegate { Earlier(kind, 1); })); m.Add(new MItem("Remove Widget", "", delegate { Choose(kind, false); })); var left = Kinds.Where(z => !l.Contains(z)).ToList(); if (left.Count > 0) m.Add(MItem.S); foreach (string z in left) { string k = z; m.Add(new MItem("Add " + k, "", delegate { Choose(k, true); })); } Pop.Menu(m.ToArray()).ShowAt(p.X + ((Point)W.Tag).X, p.Y + ((Point)W.Tag).Y);
         }
+        public static void PickPhoto() { var f = new Microsoft.Win32.OpenFileDialog { Title = "Choose a photo for the widget", Filter = "Pictures|*.jpg;*.jpeg;*.png;*.bmp" }; if (f.ShowDialog() == true) { Conf.Set("widgetphoto", f.FileName); App.Rewidget(); } }
+        static string NoteFile { get { return System.IO.Path.Combine(Conf.Dir, "note.txt"); } }
+        static string NoteText { get { try { return !App.Test && File.Exists(NoteFile) ? File.ReadAllText(NoteFile) : ""; } catch { return ""; } } }
+        public static void EditNote()
+        {
+            var sp = new StackPanel { Margin = new Thickness(20, 44, 20, 20) }; var t = UI.T("Note", 16, UI.Text, FontWeights.Bold); t.Margin = new Thickness(2, 0, 0, 10); sp.Children.Add(t); var tb = new TextBox { Text = NoteText, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, Height = 170, FontSize = UI.Size(13), FontFamily = UI.Font, Padding = new Thickness(8), Background = UI.B(UI.Dark ? "#1E1F23" : "#FFFFFF"), Foreground = UI.Text, CaretBrush = UI.Text, BorderBrush = UI.Line, VerticalScrollBarVisibility = ScrollBarVisibility.Auto }; sp.Children.Add(tb);
+            var w = Dialogs.Panel(sp, 360, true); w.Title = "Note"; w.Closed += delegate { try { File.WriteAllText(NoteFile, tb.Text); } catch (Exception e) { Conf.Log(e); } App.Rewidget(); }; tb.Focus(); tb.CaretIndex = tb.Text.Length;
+        }
+
+        public void Widgets()
+        {
+            wid.Children.Clear(); tick = null; if (!scr.Primary || Conf.Get("widgets", "1") != "1") return; const double A = 164, G = 16; var ic = System.Globalization.CultureInfo.InvariantCulture; Action every = null; double x0 = 26, y0 = 48; bool half = false;
+            Action<string> run = nme => { var c = Apps.All.FirstOrDefault(z => z.Name == nme); if (c != null) c.Launch(); };
+            // Small widgets sit two to a row and wide ones take a whole row; a full column continues to the right.
+            Func<bool, double, Point> place = (wide, tall) => { if (wide && half) { half = false; y0 += A + G; } if (y0 + tall > h - 110 && !half) { x0 += A * 2 + G * 2; y0 = 48; } var p = new Point(half ? x0 + A + G : x0, y0); if (wide) y0 += tall + G; else { if (half) y0 += A + G; half = !half; } return p; };
+            foreach (string kind in Chosen)
+            {
+                if (kind == "Clock" && Conf.Get("clockface", "analog") == "digital")
+                {
+                    var v = new StackPanel { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center }; var hm = UI.T("", 48, UI.Text, FontWeights.SemiBold); hm.HorizontalAlignment = HorizontalAlignment.Center; var ap = UI.T("", 15, UI.Sub, FontWeights.SemiBold); ap.HorizontalAlignment = HorizontalAlignment.Center; v.Children.Add(hm); v.Children.Add(ap); Put(kind, place(false, A), A, A, v, () => run("Clock")); every += delegate { var n = DateTime.Now; string s = n.ToString("h:mm", ic); if (hm.Text != s) { hm.Text = s; ap.Text = n.ToString("tt", ic); } };
+                }
+                else if (kind == "Clock")
+                {
+                    var face = new Canvas { Width = A, Height = A }; var dial = new Ellipse { Width = 132, Height = 132, Fill = UI.B(UI.Dark ? "#E61C1D21" : "#F2FFFFFF") }; Canvas.SetLeft(dial, 16); Canvas.SetTop(dial, 16); face.Children.Add(dial);
+                    for (int i = 1; i <= 12; i++) { double a = i * Math.PI / 6; var t = UI.T(i.ToString(), 13, UI.Text, FontWeights.SemiBold); t.Measure(new Size(50, 50)); Canvas.SetLeft(t, 82 + 53 * Math.Sin(a) - t.DesiredSize.Width / 2); Canvas.SetTop(t, 82 - 53 * Math.Cos(a) - t.DesiredSize.Height / 2); face.Children.Add(t); }
+                    Func<double, double, Brush, Line> hand = (len, th, br) => { var l = new Line { X1 = 82, Y1 = 82 + (th < 2 ? 10 : 0), X2 = 82, Y2 = 82 - len, Stroke = br, StrokeThickness = th, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, RenderTransform = new RotateTransform(0, 82, 82) }; face.Children.Add(l); return l; }; var hh = hand(32, 4.5, UI.Text); var mm = hand(47, 3.5, UI.Text); var ss = hand(50, 1.4, UI.B("#FF9500")); ss.Visibility = App.Light ? Visibility.Hidden : Visibility.Visible; var pin = new Ellipse { Width = 7, Height = 7, Fill = UI.B("#FF9500") }; Canvas.SetLeft(pin, 78.5); Canvas.SetTop(pin, 78.5); face.Children.Add(pin);
+                    Put(kind, place(false, A), A, A, face, () => run("Clock")); every += delegate { var n = DateTime.Now; ((RotateTransform)hh.RenderTransform).Angle = (n.Hour % 12 + n.Minute / 60.0) * 30; ((RotateTransform)mm.RenderTransform).Angle = (n.Minute + n.Second / 60.0) * 6; ((RotateTransform)ss.RenderTransform).Angle = n.Second * 6; };
+                }
+                else if (kind == "Date")
+                {
+                    var cal = new StackPanel { Margin = new Thickness(18, 15, 14, 10) }; var wd = UI.T("", 12, UI.B("#FF3B30"), FontWeights.Bold); var dn = UI.T("", 58, UI.Text, FontWeights.Light); dn.Margin = new Thickness(-2, -8, 0, 0); var mo = UI.T("", 13, UI.Sub, FontWeights.Medium); cal.Children.Add(wd); cal.Children.Add(dn); cal.Children.Add(mo);
+                    var at = place(false, A); Put(kind, at, A, A, cal, () => CalendarPop.Make().ShowAt(at.X + ((Point)W.Tag).X, at.Y + A + 8 + ((Point)W.Tag).Y)); every += delegate { var n = DateTime.Now; string s = n.Day.ToString(); if (dn.Text == s) return; wd.Text = n.ToString("dddd", ic).ToUpperInvariant(); dn.Text = s; mo.Text = n.ToString(Lettering.Step > 0 || Lettering.Letter > .01 ? "MMM yyyy" : "MMMM yyyy", ic); };
+                }
+                else if (kind == "Computer")
+                {
+                    var sys = new Grid { Margin = new Thickness(14, 0, 14, 0) }; var arcs = new System.Windows.Shapes.Path[3]; var pc = new TextBlock[3]; string[] nm = { "CPU", "Memory", "Disk" }, cl = { "#30D158", "#0A84FF", "#FF9F0A" };
+                    for (int i = 0; i < 3; i++) { sys.ColumnDefinitions.Add(new ColumnDefinition()); var c = new Canvas { Width = 72, Height = 72, HorizontalAlignment = HorizontalAlignment.Center }; c.Children.Add(new Ellipse { Width = 72, Height = 72, Stroke = UI.B(UI.Dark ? "#26FFFFFF" : "#18000000"), StrokeThickness = 7 }); arcs[i] = new System.Windows.Shapes.Path { Stroke = UI.B(cl[i]), StrokeThickness = 7, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round }; c.Children.Add(arcs[i]); pc[i] = UI.T("", 15, UI.Text, FontWeights.SemiBold); pc[i].Width = 72; pc[i].TextAlignment = TextAlignment.Center; Canvas.SetTop(pc[i], 25); c.Children.Add(pc[i]); var v = new StackPanel { VerticalAlignment = VerticalAlignment.Center }; v.Children.Add(c); var t = UI.T(nm[i], 11.5, UI.Sub, FontWeights.Medium); t.HorizontalAlignment = HorizontalAlignment.Center; t.Margin = new Thickness(0, 8, 0, 0); v.Children.Add(t); Grid.SetColumn(v, i); sys.Children.Add(v); }
+                    Put(kind, place(true, 130), A * 2 + G, 130, sys, () => run("Task Manager")); int beatN = 0; every += delegate
+                    {
+                        if (beatN++ % 3 != 0) return;
+                        var m = new MEM(); GlobalMemoryStatusEx(m); double dk = 0; try { var d = new DriveInfo(System.IO.Path.GetPathRoot(Environment.SystemDirectory)); dk = 1 - d.AvailableFreeSpace / (double)d.TotalSize; } catch { } double[] q = { Cpu(), m.load / 100.0, dk };
+                        for (int i = 0; i < 3; i++) { double a = Math.Max(.01, Math.Min(.995, q[i])) * 2 * Math.PI; var e = new Point(36 + 32.5 * Math.Sin(a), 36 - 32.5 * Math.Cos(a)); arcs[i].Data = new PathGeometry(new[] { new PathFigure(new Point(36, 3.5), new[] { new ArcSegment(e, new Size(32.5, 32.5), 0, a > Math.PI, SweepDirection.Clockwise, true) }, false) }); pc[i].Text = Math.Round(q[i] * 100) + "%"; }
+                    };
+                }
+                else if (kind == "Calendar")
+                {
+                    var v = new StackPanel { Margin = new Thickness(18, 14, 18, 12) }; var day = DateTime.MinValue; var at = place(true, 226); Put(kind, at, A * 2 + G, 226, v, () => CalendarPop.Make().ShowAt(at.X + ((Point)W.Tag).X, at.Y + 234 + ((Point)W.Tag).Y));
+                    every += delegate
+                    {
+                        if (day == DateTime.Today) return; day = DateTime.Today; v.Children.Clear(); var t = UI.T(day.ToString("MMMM", ic).ToUpperInvariant(), 12, UI.B("#FF3B30"), FontWeights.Bold); t.Margin = new Thickness(13, 0, 0, 5); v.Children.Add(t); var g = new System.Windows.Controls.Primitives.UniformGrid { Columns = 7 }; v.Children.Add(g); var first = new DateTime(day.Year, day.Month, 1); int skip = (int)first.DayOfWeek, count = DateTime.DaysInMonth(day.Year, day.Month); double rh = 170.0 / ((skip + count + 6) / 7 + 1);
+                        foreach (string z in "S M T W T F S".Split(' ')) { var q = UI.T(z, 11, UI.Sub, FontWeights.SemiBold); q.HorizontalAlignment = HorizontalAlignment.Center; g.Children.Add(new Border { Height = rh, Child = q }); } for (int i = 0; i < skip; i++) g.Children.Add(new Border());
+                        for (int i = 1; i <= count; i++) { bool now = i == day.Day; var c = new Grid { Height = rh }; if (now) c.Children.Add(new Ellipse { Width = Math.Min(rh, 25), Height = Math.Min(rh, 25), Fill = UI.B("#FF3B30") }); var q = UI.T(i.ToString(), 11.5, now ? Brushes.White : UI.Text, now ? FontWeights.Bold : FontWeights.Medium); q.HorizontalAlignment = HorizontalAlignment.Center; c.Children.Add(q); g.Children.Add(c); }
+                    };
+                }
+                else if (kind == "Note")
+                {
+                    var v = new Grid(); string s = NoteText.Trim(); v.Children.Add(new Border { Height = 34, VerticalAlignment = VerticalAlignment.Top, CornerRadius = new CornerRadius(22, 22, 0, 0), Background = Icons.Grad("#FFDF66", "#F9C222") }); var t = UI.T("Note", 13, UI.B("#5A4300"), FontWeights.Bold); t.VerticalAlignment = VerticalAlignment.Top; t.Margin = new Thickness(18, 7, 0, 0); v.Children.Add(t); var b = UI.T(s == "" ? "Click to write something here." : s, 13, s == "" ? UI.Sub : UI.Text); b.TextWrapping = TextWrapping.Wrap; b.VerticalAlignment = VerticalAlignment.Top; b.Margin = new Thickness(18, 44, 16, 14); v.Children.Add(b); Put(kind, place(true, A), A * 2 + G, A, v, EditNote);
+                }
+                else if (kind == "Photo")
+                {
+                    string f = Conf.Get("widgetphoto", ""); FrameworkElement v = null; if (File.Exists(f)) try { var i = new BitmapImage(); i.BeginInit(); i.CacheOption = BitmapCacheOption.OnLoad; i.DecodePixelWidth = (int)(520 * App.S); i.UriSource = new Uri(f); i.EndInit(); i.Freeze(); v = new Border { CornerRadius = new CornerRadius(22), Background = new ImageBrush(i) { Stretch = Stretch.UniformToFill } }; } catch { }
+                    if (v == null) { var sp = new StackPanel { VerticalAlignment = VerticalAlignment.Center }; var gl = UI.G(0xE91B, 34, UI.Sub); gl.Margin = new Thickness(0, 0, 0, 8); sp.Children.Add(gl); var t = UI.T("Click to choose a photo", 13, UI.Sub); t.HorizontalAlignment = HorizontalAlignment.Center; sp.Children.Add(t); v = sp; } Put(kind, place(true, 200), A * 2 + G, 200, v, delegate { if (File.Exists(f)) Viewer.Open(f); else PickPhoto(); });
+                }
+                else if (kind == "Battery")
+                {
+                    var v = new StackPanel { Margin = new Thickness(18, 16, 14, 10) }; var a = UI.T("BATTERY", 12, UI.B(UI.Dark ? "#30D158" : "#1E9E3E"), FontWeights.Bold); var p = UI.T("", 40, UI.Text, FontWeights.SemiBold); var s = UI.T("", 13, UI.Sub); v.Children.Add(a); v.Children.Add(p); v.Children.Add(s); Put(kind, place(false, A), A, A, v, () => MenuBar.Raw("ms-settings:powersleep")); int bn = 0; every += delegate { if (bn++ % 15 != 0) return; var q = System.Windows.Forms.SystemInformation.PowerStatus; bool none = (q.BatteryChargeStatus & System.Windows.Forms.BatteryChargeStatus.NoSystemBattery) != 0; p.Text = none ? "AC" : Math.Round(q.BatteryLifePercent * 100) + "%"; s.Text = none ? "Plugged in" : q.PowerLineStatus == System.Windows.Forms.PowerLineStatus.Online ? "Charging" : "On battery"; };
+                }
+            }
+            tick = every; if (tick != null) tick();
+        }
+        void Put(string kind, Point p, double cw, double ch, UIElement body, Action click) { var b = Card(p.X, p.Y, cw, ch, body, click); b.MouseRightButtonUp += delegate(object o, MouseButtonEventArgs e) { e.Handled = true; WidgetMenu(kind, e.GetPosition(W)); }; }
     }
 
     // Black arrow with a white edge while ashikuOS runs. Windows' own pointer comes back on quit.

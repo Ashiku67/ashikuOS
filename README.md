@@ -4,19 +4,29 @@ Free and open source. A macOS-style desktop for Windows 10 and 11: menu bar, Doc
 
 ![Desktop](docs/desktop.png)
 
-| Wallpapers and settings | Pictures in Preview |
+| Wallpapers, widgets | Preview, text settings |
 | --- | --- |
 | ![Settings](docs/settings.png) | ![Preview](docs/preview.png) |
+| ![Widgets](docs/widgets.png) | ![Text](docs/text.png) |
 
 ## Install
 
-1. Download `ashikuOS-2.3.zip` from the [latest release](https://github.com/Ashiku67/ashikuOS/releases/latest).
-2. Unpack it and double-click `Install.bat`.
-3. ashikuOS starts, with a shortcut on the desktop and in the Start menu. No administrator rights are needed.
+1. Download `ashikuOS-Setup.exe` from the [latest release](https://github.com/Ashiku67/ashikuOS/releases/latest).
+2. Open it and press **Install**. No administrator rights are needed.
+
+Prefer no installer? The zip on the same page holds the same program: unpack it and run `ashikuOS.exe`.
 
 The program is not signed, so Windows may show "Windows protected your PC". Choose **More info > Run anyway**, or build it yourself as described below.
 
-To remove it, run `Uninstall.bat` in `%LOCALAPPDATA%\Programs\ashikuOS`.
+To remove it, use Windows Settings > Apps, or run `Uninstall.exe` in `%LOCALAPPDATA%\Programs\ashikuOS`.
+
+## Make it yours
+
+- **Wallpapers that move:** Hearts, Blossom, Together, Rain, Moon Cat, Ducks, Floating and Mist. They follow the mouse a little and stop while a window covers them.
+- **Text:** choose the font, size, thickness, letter edges, line spacing and kerning. Letter and word spacing work with the ashikuOS font.
+- **Widgets:** clock (analog or digital), date, computer, calendar, note, photo and battery. Right-click a widget to change, move or remove it.
+- **Startup and lock screen:** a dark startup screen with a soft tune, and an optional matching lock screen picture.
+- **Light mode** for slower computers, in System Settings > General. It turns itself on with 2 processor cores or about 4 GB of memory.
 
 ## Use
 
@@ -38,7 +48,7 @@ System Settings changes what it can itself and opens the matching Windows page f
 powershell -ExecutionPolicy Bypass -File build.ps1
 ```
 
-This uses the C# compiler that is already part of Windows. `package.ps1` makes the zip in `dist`. `ashikuOS.exe --selftest <folder>` saves pictures of every screen.
+This uses the C# compiler that is already part of Windows. `package.ps1` makes the installer and the zip in `dist`. `ashikuOS.exe --selftest <folder>` saves pictures of every screen.
 
 ## Good to know
 

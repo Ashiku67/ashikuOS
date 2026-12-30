@@ -35,7 +35,7 @@ namespace AshikuOS
     class AppInfo
     {
         public string Id = "", Name = "", Target = "";
-        public ImageSource Icon;
+        public ImageSource Icon; public bool Big;
         public Action OnLaunch;
         public bool Special;
         public void Launch()
@@ -80,11 +80,31 @@ namespace AshikuOS
             list.Add(Viewer.App_); All = list.OrderBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
         }
 
-        public static void Icon(AppInfo a)
+        public static void Icon(AppInfo a, bool big = false)
         {
-            if (a.Icon != null) return; a.Icon = (a.Id == "trash" && Dock.TrashFull ? IconSet.Load("Trash Full") : null) ?? IconSet.Load(a.Name) ?? (a.Id == "trash" ? IconSet.Trash(Dock.TrashFull) : a.Id == "launchpad" ? Icons.Launchpad() : a.Target.EndsWith("TortoiseGitProc.exe", StringComparison.OrdinalIgnoreCase) ? null : IconSet.For(a.Name)); if (a.Icon != null) return;
-            var b = N.ShellIcon(a.Parsing, 256); if (b != null && Icons.Sparse(b)) b = N.ShellIcon(a.Parsing, 48) ?? b;
-            a.Icon = Icons.Plate(b);
+            // Only the Dock needs the large picture; everywhere else a quarter of the memory does.
+            if (a.Icon != null && (a.Big || !big)) return; a.Big = big; a.Icon = Make(a, big); var bs = a.Icon as BitmapSource; if (!big && bs != null && bs.PixelWidth > Small) { var src = a.Icon; a.Icon = Icons.Draw(delegate(DrawingContext d) { d.DrawImage(src, new Rect(0, 0, 128, 128)); }, Small); }
+        }
+        static int Small { get { return App.S > 1.05 ? 192 : 128; } }
+        static string CacheFile(AppInfo a)
+        {
+            string f = a.Id.StartsWith("path:") ? a.Id.Substring(5) : a.Target; long t = 0; try { if (f.Length > 3 && File.Exists(f)) t = File.GetLastWriteTimeUtc(f).Ticks; } catch { }
+            ulong k = 14695981039346656037; foreach (char c in a.Id + "|" + t + "|3") { k ^= c; k *= 1099511628211; } return Path.Combine(Conf.Dir, "cache", k.ToString("x16") + ".png");
+        }
+        static ImageSource Shell(AppInfo a, bool big)
+        {
+            string f = CacheFile(a); try { var fi = new FileInfo(f); if (fi.Exists && DateTime.UtcNow - fi.LastWriteTimeUtc < TimeSpan.FromDays(14)) { var i = new BitmapImage(); i.BeginInit(); i.CacheOption = BitmapCacheOption.OnLoad; i.CreateOptions = BitmapCreateOptions.IgnoreImageCache; if (!big) i.DecodePixelWidth = Small; i.UriSource = new Uri(f); i.EndInit(); i.Freeze(); return i; } } catch { }
+            var b = N.ShellIcon(a.Parsing, 256); if (b != null && Icons.Sparse(b)) b = N.ShellIcon(a.Parsing, 48) ?? b; var p = Icons.Plate(b);
+            if (b != null && !App.Test) try { Directory.CreateDirectory(Path.GetDirectoryName(f)); var e = new PngBitmapEncoder(); e.Frames.Add(BitmapFrame.Create((BitmapSource)p)); string tmp = f + "." + Thread.CurrentThread.ManagedThreadId; using (var s = File.Create(tmp)) e.Save(s); if (File.Exists(f)) File.Delete(f); File.Move(tmp, f); } catch { }
+            return p;
+        }
+        public static bool Quick(AppInfo a) { return Drawn(a) || File.Exists(CacheFile(a)); }
+        static bool Drawn(AppInfo a) { return !a.Target.EndsWith("TortoiseGitProc.exe", StringComparison.OrdinalIgnoreCase) && IconSet.Has(a.Name); }
+        // The first start stores a small picture of every app, so Launchpad opens at once from then on.
+        public static void Prepare() { foreach (var a in All.ToList()) try { if (a.Id.Length == 0 || Drawn(a) || File.Exists(CacheFile(a))) continue; Shell(a, false); Thread.Sleep(20); } catch (Exception e) { Conf.Log(e); } }
+        static ImageSource Make(AppInfo a, bool big)
+        {
+            return (a.Id == "trash" && Dock.TrashFull ? IconSet.Load("Trash Full") : null) ?? IconSet.Load(a.Name) ?? (a.Id == "trash" ? IconSet.Trash(Dock.TrashFull) : a.Id == "launchpad" ? Icons.Launchpad() : a.Target.EndsWith("TortoiseGitProc.exe", StringComparison.OrdinalIgnoreCase) ? null : IconSet.For(a.Name)) ?? Shell(a, big);
         }
 
         static AppInfo Match(IntPtr h, uint pid)
@@ -167,8 +187,8 @@ namespace AshikuOS
         // Soft light on the upper half and a bright rim, shared by every tile.
         public static void Gloss(DrawingContext d)
         {
-            var sq = Squircle(8, 8, 112); d.DrawGeometry(new LinearGradientBrush(new GradientStopCollection { new GradientStop(C("#1EFFFFFF"), 0), new GradientStop(C("#00FFFFFF"), .45), new GradientStop(C("#0C000000"), 1) }, 90), null, sq);
-            d.DrawGeometry(null, new Pen(new LinearGradientBrush(C("#66FFFFFF"), C("#00FFFFFF"), 90), .9), Squircle(8.5, 8.5, 111));
+            var sq = Squircle(8, 8, 112); d.DrawGeometry(new LinearGradientBrush(new GradientStopCollection { new GradientStop(C("#38FFFFFF"), 0), new GradientStop(C("#0AFFFFFF"), .4), new GradientStop(C("#00FFFFFF"), .6), new GradientStop(C("#16000000"), 1) }, 90), null, sq);
+            d.DrawGeometry(null, new Pen(new LinearGradientBrush(new GradientStopCollection { new GradientStop(C("#A6FFFFFF"), 0), new GradientStop(C("#1EFFFFFF"), .35), new GradientStop(C("#0AFFFFFF"), .7), new GradientStop(C("#4DFFFFFF"), 1) }, 65), 1.3), Squircle(8.5, 8.5, 111));
         }
         public static bool IsFull(BitmapSource b) { int w = b.PixelWidth, h = b.PixelHeight; var p = new byte[w * h * 4]; b.CopyPixels(p, w * 4, 0); long n = 0; for (int i = 3; i < p.Length; i += 4) if (p[i] > 200) n++; return n > w * (double)h * .97; }
 
@@ -194,6 +214,27 @@ namespace AshikuOS
             r /= n; g /= n; b /= n; if (r2 / n - r * r + g2 / n - g * g + b2 / n - b * b > 2600) return false; c = Color.FromRgb((byte)r, (byte)g, (byte)b); return true;
         }
 
+        static Color Hsv(double h, double s, double v) { h = (h % 360 + 360) % 360 / 60; int i = (int)h; double f = h - i, p = v * (1 - s), q = v * (1 - s * f), t = v * (1 - s * (1 - f)), r = i == 0 || i == 5 ? v : i == 1 ? q : i == 4 ? t : p, g = i == 1 || i == 2 ? v : i == 0 ? t : i == 3 ? q : p, b = i == 3 || i == 4 ? v : i == 2 ? t : i == 5 ? q : p; return Color.FromRgb((byte)(r * 255), (byte)(g * 255), (byte)(b * 255)); }
+        // A mark in one colour becomes a white mark on a tile of that colour, the way phone and Mac icons are drawn.
+        // Returns null for marks with several colours; those keep their own colours on a white tile.
+        static BitmapSource White(byte[] px, int w, int x0, int y0, int bw, int bh, out Color a, out Color z)
+        {
+            a = z = Colors.White; double cx = 0, cy = 0, sat = 0, lo = 1, hi = 0; long all = 0, col = 0, pale = 0; var hs = new List<double>();
+            for (int y = y0; y < y0 + bh; y++) for (int x = x0; x < x0 + bw; x++)
+                {
+                    int i = (y * w + x) * 4; if (px[i + 3] < 200) continue; all++; double b = px[i] / 255.0, g = px[i + 1] / 255.0, r = px[i + 2] / 255.0, mx = Math.Max(r, Math.Max(g, b)), mn = Math.Min(r, Math.Min(g, b)), s = mx == 0 ? 0 : (mx - mn) / mx; if (s < .16 && mx > .8) { pale++; continue; } if (s < .3 || mx < .3) continue;
+                    double h = 60 * (mx == r ? (g - b) / (mx - mn) : mx == g ? 2 + (b - r) / (mx - mn) : 4 + (r - g) / (mx - mn)); col++; sat += s; hs.Add(h); cx += Math.Cos(h * Math.PI / 180); cy += Math.Sin(h * Math.PI / 180); lo = Math.Min(lo, mx); hi = Math.Max(hi, mx);
+                }
+            if (all == 0 || col < all * .3 || col + pale < all * .9) return null; double m = Math.Atan2(cy, cx) * 180 / Math.PI; long near = hs.LongCount(h => { double d = Math.Abs((h - m) % 360); if (d > 180) d = 360 - d; return d < 26; }); if (near < col * .9) return null; if (all > bw * (double)bh * .8 && pale < all * .08) return null;
+            sat = Math.Max(.62, Math.Min(1, sat / col)); a = Hsv(m - 5, sat * .82, 1); z = Hsv(m + 5, Math.Min(1, sat * 1.12), .84); var o = new byte[bw * bh * 4]; var ink = Hsv(m, .16, 1);
+            for (int y = 0; y < bh; y++) for (int x = 0; x < bw; x++)
+                {
+                    int i = ((y + y0) * w + x + x0) * 4, j = (y * bw + x) * 4; double al = px[i + 3] / 255.0; if (al == 0) continue; double b = px[i] / 255.0 / al, g = px[i + 1] / 255.0 / al, r = px[i + 2] / 255.0 / al, mx = Math.Min(1, Math.Max(r, Math.Max(g, b))), mn = Math.Min(r, Math.Min(g, b)), s = mx <= 0 ? 0 : (mx - mn) / mx;
+                    double k = al * (pale > all * .02 ? Math.Max(0, Math.Min(1, (s - .12) / .3)) : 1), t = hi - lo < .12 ? 1 : Math.Max(0, Math.Min(1, (mx - lo) / (hi - lo))); o[j] = (byte)(k * (ink.B + (255 - ink.B) * t)); o[j + 1] = (byte)(k * (ink.G + (255 - ink.G) * t)); o[j + 2] = (byte)(k * (ink.R + (255 - ink.R) * t)); o[j + 3] = (byte)(k * 255);
+                }
+            var bm = BitmapSource.Create(bw, bh, 96, 96, PixelFormats.Pbgra32, null, o, bw * 4); bm.Freeze(); return bm;
+        }
+
         // Every app icon gets the same rounded tile, so mixed Windows icons line up as one set.
         public static ImageSource Plate(BitmapSource b)
         {
@@ -213,6 +254,7 @@ namespace AshikuOS
             if (x1 < 0) return Plate(null);
             int bw = x1 - x0 + 1, bh = y1 - y0 + 1; double L = lum / wt;
             bool full = bw > w * .7 && Math.Abs(bw - bh) <= w * .04 && solid > bw * (double)bh * .86; Color rim = Colors.White; bool disc = !full && bw > w * .5 && Math.Abs(bw - bh) <= w * .05 && solid > bw * (double)bh * .66 && Rim(px, w, x0, y0, bw, bh, out rim); if (!disc) rim = Colors.White;
+            Color ca = Colors.White, cb = ca; BitmapSource white = full || disc ? null : White(px, w, x0, y0, bw, bh, out ca, out cb);
             var crop = new CroppedBitmap(b, new Int32Rect(x0, y0, bw, bh));
             return Draw(delegate(DrawingContext d)
             {
@@ -223,10 +265,15 @@ namespace AshikuOS
                     // Round badges melt into a tile of their own colour instead of floating on white.
                     Func<double, Color> sh = q => Color.FromRgb((byte)Math.Min(255, rim.R * q + (q > 1 ? 14 : 0)), (byte)Math.Min(255, rim.G * q + (q > 1 ? 14 : 0)), (byte)Math.Min(255, rim.B * q + (q > 1 ? 14 : 0))); d.DrawGeometry(new LinearGradientBrush(sh(1.08), sh(.9), 90), null, sq); d.PushClip(sq); d.DrawImage(crop, new Rect(13, 13, 102, 102)); d.Pop();
                 }
+                else if (white != null)
+                {
+                    d.DrawGeometry(new LinearGradientBrush(ca, cb, 90), null, sq); double k = 80.0 / Math.Max(bw, bh), iw = bw * k, ih = bh * k; var at = new Rect(64 - iw / 2, 64 - ih / 2, iw, ih);
+                    d.DrawImage(white, at);
+                }
                 else
                 {
                     d.DrawGeometry(L > .86 ? Grad("#4B5262", "#262A34") : Grad("#FFFFFF", "#E9EBEF"), null, sq);
-                    double k = 90.0 / Math.Max(bw, bh), iw = bw * k, ih = bh * k;
+                    double k = 88.0 / Math.Max(bw, bh), iw = bw * k, ih = bh * k;
                     d.DrawImage(crop, new Rect(64 - iw / 2, 64 - ih / 2, iw, ih));
                 }
                 Gloss(d);

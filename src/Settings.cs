@@ -10,6 +10,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
+using System.Windows.Threading;
 
 namespace AshikuOS
 {
@@ -66,9 +67,12 @@ namespace AshikuOS
             new Sec { Name = "Sound", Glyph = 0xE767, Color = "#FF2D55", Words = "volume speaker microphone output input", Make = r => { Card(r, "", "Output volume", Slider(230, Audio.Volume, q => Audio.Volume = q)); Card(r, "Devices", "Output and input devices", Link("ms-settings:sound"), "Volume for each app", Link("ms-settings:apps-volume")); } }, null,
             new Sec { Name = "General", Glyph = 0xE713, Color = "#8E8E93", Words = "about update storage date time language login items software", Make = General },
             new Sec { Name = "Appearance", Glyph = 0xE790, Color = "#1D1D1F", Words = "dark light theme glass menu bar", Make = Look },
+            new Sec { Name = "Text", Glyph = 0xE8D2, Color = "#0A84FF", Words = "font size bold weight letter word spacing kerning leading line read typeface", Make = Type_ },
             new Sec { Name = "Desktop & Dock", Glyph = 0xE7F4, Color = "#1D1D1F", Words = "dock size magnification hide widgets windows genie buttons pointer icons", Make = Dock_ },
+            new Sec { Name = "Widgets", Glyph = 0xF246, Color = "#FF9500", Words = "clock analog digital date calendar note photo battery cpu memory desktop", Make = Widgets_ },
             new Sec { Name = "Displays", Glyph = 0xE7F8, Color = "#0A84FF", Words = "screen resolution brightness night scale monitor", Make = Disp },
-            new Sec { Name = "Wallpaper", Glyph = 0xE91B, Color = "#30B0C7", Words = "background picture", Make = Walls }, null,
+            new Sec { Name = "Wallpaper", Glyph = 0xE91B, Color = "#30B0C7", Words = "background picture", Make = Walls },
+            new Sec { Name = "Lock Screen", Glyph = 0xE785, Color = "#1D1D1F", Words = "login sign in startup boot logo sound chime", Make = Lock }, null,
             new Sec { Name = "Keyboard", Glyph = 0xE765, Color = "#8E8E93", Words = "repeat delay typing input language shortcuts", Make = r => { Card(r, "", "Key repeat rate", Slider(230, Read(0x0A) / 31.0, q => Put(0x0B, (int)Math.Round(q * 31), IntPtr.Zero, 3)), "Delay until repeat (long to short)", Slider(230, 1 - Read(0x16) / 3.0, q => Put(0x17, (int)Math.Round((1 - q) * 3), IntPtr.Zero, 3))); Card(r, "Text input", "Typing and spelling", Link("ms-settings:typing"), "Input languages", Link("ms-settings:regionlanguage")); } },
             new Sec { Name = "Mouse", Glyph = 0xE962, Color = "#8E8E93", Words = "pointer tracking speed scroll cursor", Make = r => { Card(r, "", "Tracking speed", Slider(230, (Read(0x70) - 1) / 19.0, q => Put(0x71, 0, (IntPtr)(1 + (int)Math.Round(q * 19)), 3)), "Scrolling speed", Slider(230, (Read(0x68) - 1) / 14.0, q => Put(0x69, 1 + (int)Math.Round(q * 14), IntPtr.Zero, 3)), "Black pointer", Flag("cursor", "1", delegate { if (Pointer.On) Pointer.Apply(); else Pointer.Restore(); })); Card(r, "More", "Buttons and pointer size", Link("ms-settings:mousetouchpad")); } },
             new Sec { Name = "Printers", Glyph = 0xE749, Color = "#8E8E93", Words = "scanner print", Make = r => { Card(r, "", "Printers and scanners", Link("ms-settings:printers")); } }, null,
@@ -90,7 +94,7 @@ namespace AshikuOS
             try { using (var k = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion")) os = (int.Parse((string)k.GetValue("CurrentBuild")) >= 22000 ? "Windows 11 " : "Windows 10 ") + k.GetValue("DisplayVersion"); } catch { }
             Card(r, "About", "Name", Say(Environment.MachineName), "Chip", Say(cpu), "Memory", Say(Math.Round(new Sys.Mem().TotalGB) + " GB"), "System", Say(os), "ashikuOS", Say("Launcher " + App.Version));
             var rows = new List<object>(); foreach (var d in DriveInfo.GetDrives()) try { if (!d.IsReady || d.TotalSize == 0) continue; double f = 1 - d.AvailableFreeSpace / (double)d.TotalSize; var v = new StackPanel { Orientation = Orientation.Horizontal }; var bar = new Grid { Width = 170, Height = 9 }; bar.Children.Add(new Border { CornerRadius = new CornerRadius(4.5), Background = UI.B(UI.Dark ? "#505157" : "#E3E4E8") }); bar.Children.Add(new Border { CornerRadius = new CornerRadius(4.5), Background = UI.B(f > .9 ? "#FF3B30" : "#0A84FF"), Width = Math.Max(9, 170 * f), HorizontalAlignment = HorizontalAlignment.Left }); v.Children.Add(bar); var t = UI.T(Math.Round(d.AvailableFreeSpace / 1073741824.0) + " GB free", 12, UI.Sub); t.Width = 86; t.TextAlignment = TextAlignment.Right; v.Children.Add(t); rows.Add((d.VolumeLabel == "" ? "Local Disk" : d.VolumeLabel) + " (" + d.Name.TrimEnd('\\') + ")"); rows.Add(v); } catch { }
-            Card(r, "Storage", rows.ToArray()); Card(r, "More", "Open ashikuOS at login", Switch(File.Exists(App.LoginLink), v => App.ToggleLogin()), "Software update", Link("ms-settings:windowsupdate"), "Date and time", Link("ms-settings:dateandtime"), "Language and region", Link("ms-settings:regionlanguage"), "Everything else in Windows Settings", Link("ms-settings:"));
+            Card(r, "Storage", rows.ToArray()); Card(r, "More", "Light mode for slower computers", Flag("light", App.LightDefault, App.LightChanged), "Open ashikuOS at login", Switch(File.Exists(App.LoginLink), v => App.ToggleLogin()), "Software update", Link("ms-settings:windowsupdate"), "Date and time", Link("ms-settings:dateandtime"), "Language and region", Link("ms-settings:regionlanguage"), "Everything else in Windows Settings", Link("ms-settings:"));
         }
         static void Look(StackPanel r)
         {
@@ -102,20 +106,47 @@ namespace AshikuOS
             }
             r.Children.Add(two);
             Card(r, "Glass", "Glass clarity", Slider(230, Conf.Num("glass", .55), q => { Conf.Set("glass", Conf.S(q)); App.Restyle(); }), "Menu bar", Choice(new[] { "Glass", "Clear" }, Conf.Get("bar", "frost") == "frost" ? 0 : 1, i => { Conf.Set("bar", i == 0 ? "frost" : "clear"); App.Restyle(); }));
-            Card(r, "Windows", "Red, yellow and green buttons on the left", Flag("lights", "1", delegate { if (Frames.On) Frames.Start(); else Frames.Stop(); }), "Colours of Windows apps", Link("ms-settings:colors"));
+            Card(r, "Windows", "Red, yellow and green buttons on the left", Flag("lights", "1", delegate { if (Frames.On) Frames.Start(); else Frames.Stop(); }), "Buttons of apps with their own title row", Choice(new[] { "Same row", "Extra row" }, Conf.Get("strip", "0") == "1" ? 1 : 0, i => { Frames.Stop(); Conf.Set("strip", i == 1 ? "1" : "0"); Frames.Start(); }), "Colours of Windows apps", Link("ms-settings:colors"));
         }
         static void Dock_(StackPanel r)
         {
             Action d = App.DockChanged; string[] ps = { "left", "bottom", "right" };
             Card(r, "Dock", "Size", Slider(230, (Conf.Num("size", 54) - 32) / 48, q => { Conf.Set("size", Conf.S(32 + q * 48)); d(); }), "Magnification", Flag("magnify", "1", d), "Magnified size", Slider(230, (Conf.Num("magsize", 1.7) - 1.1) / 1.2, q => { Conf.Set("magsize", Conf.S(1.1 + q * 1.2)); d(); }),
                 "Position on screen", Choice(new[] { "Left", "Bottom", "Right" }, Array.IndexOf(ps, Conf.Get("pos", "bottom")), i => { Conf.Set("pos", ps[i]); d(); }), "Automatically hide and show the Dock", Flag("autohide", "0", d), "Animate opening applications", Flag("bounce", "1", d), "Show indicators for open applications", Flag("dots", "1", d), "Show recent applications in Dock", Flag("recents", "1", d));
-            Card(r, "Desktop", "Widgets on the desktop", Flag("widgets", "1", App.Restyle), "Click wallpaper to hide all windows", Flag("reveal", "0", delegate { }), "Icons from your Mac", Button("Import…", MacIcons.Pick));
+            Card(r, "Desktop", "Click wallpaper to hide all windows", Flag("reveal", "0", delegate { }), "Icons from your Mac", Button("Import…", MacIcons.Pick));
             Card(r, "Windows", "Genie effect when minimising", Flag("genie", "1", delegate { }), "Mac-style Alt+Tab and Win+Tab", Flag("switcher", "1", delegate { }), "Open folders in Finder, not File Explorer", Flag("adopt", "1", delegate { }), "Open pictures in Preview", Flag("viewer", "1", delegate { }), "“Refresh” in right-click menus", Flag("refresh", "1", delegate { }));
         }
         static void Disp(StackPanel r)
         {
             var rows = new List<object>(); int n = 1; foreach (var s in System.Windows.Forms.Screen.AllScreens) { rows.Add("Display " + n++ + (s.Primary ? " (main)" : "")); rows.Add(Say(s.Bounds.Width + " × " + s.Bounds.Height)); }
             Card(r, "", rows.ToArray()); Card(r, "Change", "Resolution, scale and arrangement", Link("ms-settings:display"), "Night light", Link("ms-settings:nightlight"), "Refresh rate and HDR", Link("ms-settings:display-advanced"));
+        }
+        static void Widgets_(StackPanel r)
+        {
+            Card(r, "", "Widgets on the desktop", Flag("widgets", "1", App.Rewidget), "Clock", Choice(new[] { "Analog", "Digital" }, Conf.Get("clockface", "analog") == "digital" ? 1 : 0, i => { Conf.Set("clockface", i == 1 ? "digital" : "analog"); App.Rewidget(); }));
+            string[] says = { "Clock", "Today's date", "Computer: processor, memory and disk", "Calendar of this month", "Note", "Photo", "Battery" }; var rows = new List<object>(); var on = Desk.Chosen; for (int i = 0; i < Desk.Kinds.Length; i++) { string k = Desk.Kinds[i]; rows.Add(says[i]); rows.Add(Switch(on.Contains(k), v => Desk.Choose(k, v))); } Card(r, "Choose widgets", rows.ToArray());
+            Card(r, "Content", "Note", Button("Edit…", Desk.EditNote), "Photo", Button("Choose…", Desk.PickPhoto)); Note(r, "Right-click a widget on the desktop to move it, change it or remove it.");
+        }
+        static DispatcherTimer relet;
+        static void Relet(int ms) { if (relet == null) { relet = new DispatcherTimer(); relet.Tick += delegate { relet.Stop(); UI.Reletter(); App.Restyle(); if (W != null) { W.FontFamily = UI.Font; Go(at); } }; } relet.Stop(); relet.Interval = TimeSpan.FromMilliseconds(ms); relet.Start(); }
+        static void Type_(StackPanel r)
+        {
+            var show = new StackPanel { Margin = new Thickness(16, 13, 16, 14) }; show.Children.Add(UI.T("The quick brown fox jumps", 22, UI.Text, FontWeights.SemiBold)); var line = UI.T("Pack my box with five dozen liquor jugs. This is how text looks in windows, folders and widgets on your desktop, 0123456789.", 13, UI.Text); line.TextWrapping = TextWrapping.Wrap; line.TextTrimming = TextTrimming.None; line.Margin = new Thickness(0, 5, 0, 0); show.Children.Add(line);
+            r.Children.Add(new Border { CornerRadius = new CornerRadius(10), Background = UI.B(UI.Dark ? "#333439" : "#FFFFFF"), BorderBrush = UI.Line, BorderThickness = new Thickness(.8), Child = show, Margin = new Thickness(0, 10, 0, 0) });
+            var wrap = new WrapPanel { Margin = new Thickness(10, 9, 4, 3) }; foreach (string z in Lettering.All()) { string n = z; bool on = n == Lettering.Name; var t = UI.T(n == Lettering.Own ? "ashikuOS (Mac-like)" : n.Replace(" Text", ""), 13, on ? Brushes.White : UI.Text); t.FontFamily = Lettering.Family(n, "Text"); var b = new Border { CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 5, 12, 6), Margin = new Thickness(0, 0, 7, 7), Background = on ? UI.Blue : UI.B(UI.Dark ? "#4A4B52" : "#ECEDF1"), Child = t }; UI.Click(b, delegate { Conf.Set("font", n); Relet(1); }); wrap.Children.Add(b); }
+            var h = UI.T("Font", 13, UI.Text, FontWeights.SemiBold); h.Margin = new Thickness(12, 14, 0, 6); r.Children.Add(h); r.Children.Add(new Border { CornerRadius = new CornerRadius(10), Background = UI.B(UI.Dark ? "#333439" : "#FFFFFF"), BorderBrush = UI.Line, BorderThickness = new Thickness(.8), Child = wrap });
+            Card(r, "Reading", "Size", Choice(new[] { "Small", "Normal", "Large", "Larger" }, Lettering.Step + 1, i => { Conf.Set("textsize", (i - 1).ToString()); Relet(1); }), "Thickness", Choice(new[] { "Thin", "Normal", "Bold" }, Lettering.Weight, i => { Conf.Set("textweight", i.ToString()); Relet(1); }), "Letter edges", Choice(new[] { "Smooth", "Crisp" }, Lettering.Smooth ? 0 : 1, i => { Conf.Set("smooth", i == 0 ? "1" : "0"); Relet(1); }), "Line spacing", Slider(200, (Lettering.Line - 1.2) / .6, q => { Conf.Set("leading", Conf.S(1.2 + q * .6)); Relet(350); }), "Kerning (fit pairs like AV together)", Flag("kern", "1", delegate { Relet(1); }));
+            if (Lettering.Spaced) Card(r, "Spacing", "Space between letters", Slider(200, (Lettering.Letter + .02) / .12, q => { q = Math.Abs(q - .1667) < .03 ? .1667 : q; Conf.Set("letter", Conf.S(q * .12 - .02)); Relet(350); }), "Space between words", Slider(200, Lettering.Word / .4, q => { Conf.Set("word", Conf.S(q * .4)); Relet(350); })); else Note(r, "Letter and word spacing can be changed with the ashikuOS font.");
+            Card(r, "", "Back to how it was", Button("Reset", delegate { Lettering.Reset(); Relet(1); })); Note(r, "Folder windows that are already open change when you open them again.");
+        }
+        static void Lock(StackPanel r)
+        {
+            var g = new Grid { Width = 420, Height = 236, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 12, 0, 4) }; g.Children.Add(new Border { CornerRadius = new CornerRadius(12), BorderBrush = UI.Line, BorderThickness = new Thickness(1), Background = new ImageBrush(LockScreen.Picture(840, 472)) { Stretch = Stretch.UniformToFill } });
+            var s = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 34, 0, 0) }; var t1 = UI.T(DateTime.Now.ToString("h:mm"), 40, Brushes.White, FontWeights.SemiBold); t1.HorizontalAlignment = HorizontalAlignment.Center; var t2 = UI.T(DateTime.Now.ToString("dddd, d MMMM", System.Globalization.CultureInfo.InvariantCulture), 11, Brushes.White, FontWeights.Medium); t2.HorizontalAlignment = HorizontalAlignment.Center; s.Children.Add(t1); s.Children.Add(t2); g.Children.Add(s); r.Children.Add(g);
+            Card(r, "Lock and sign-in screen", "Use my wallpaper with the logo", Switch(LockScreen.On, LockScreen.Set), "Lock the computer now", Button("Lock", delegate { N.LockWorkStation(); }));
+            Note(r, "The clock and the password box belong to Windows; only the picture changes. This replaces the daily Windows Spotlight picture. When you switch it off, your last picture comes back.");
+            Card(r, "Startup", "Black screen with the logo", Flag("boot", "1", delegate { }), "Startup sound", Flag("bootsound", "1", delegate { }), "See how it looks", Button("Play", delegate { Boot.Play(true); }));
+            Note(r, "Shown when ashikuOS opens. To see it every time you sign in, turn on “Open ashikuOS at login” in General.");
         }
         static void Walls(StackPanel r)
         {
@@ -125,8 +156,8 @@ namespace AshikuOS
                 string k = n; bool on = k == Wallpapers.Current; var im = Wallpapers.Thumb(k); if (im == null) continue; var v = new StackPanel { Margin = new Thickness(0, 0, 10, 12), Background = Brushes.Transparent }; v.Children.Add(new Border { BorderThickness = new Thickness(3), CornerRadius = new CornerRadius(11), BorderBrush = on ? UI.Blue : Brushes.Transparent, Padding = new Thickness(1.5), Child = new Border { Width = 146, Height = 88, CornerRadius = new CornerRadius(8), Background = new ImageBrush(im) { Stretch = Stretch.UniformToFill } } });
                 var t = UI.T(k == "Mine" ? "My picture" : k, 12, UI.Text, on ? FontWeights.SemiBold : FontWeights.Normal); t.HorizontalAlignment = HorizontalAlignment.Center; v.Children.Add(t); UI.Click(v, delegate { Conf.Set("wall", k); App.Repaper(); Go("Wallpaper"); }); p.Children.Add(v);
             }
-            r.Children.Add(p); Card(r, "", "Use a picture of your own", Button("Choose…", delegate { var f = new Microsoft.Win32.OpenFileDialog { Title = "Choose a wallpaper", Filter = "Pictures|*.jpg;*.jpeg;*.png;*.bmp" }; if (f.ShowDialog(W) != true) return; Conf.Set("wallfile", f.FileName); Conf.Set("wall", "Mine"); App.Repaper(); Go("Wallpaper"); }));
-            Note(r, "Only the ashikuOS desktop changes. Your Windows wallpaper stays as it is and comes back when you quit.");
+            r.Children.Add(p); Card(r, "", "Moving wallpapers move", Flag("motion", "1", App.Repaper), "Use a picture of your own", Button("Choose…", delegate { var f = new Microsoft.Win32.OpenFileDialog { Title = "Choose a wallpaper", Filter = "Pictures|*.jpg;*.jpeg;*.png;*.bmp" }; if (f.ShowDialog(W) != true) return; Conf.Set("wallfile", f.FileName); Conf.Set("wall", "Mine"); App.Repaper(); Go("Wallpaper"); }));
+            Note(r, "Hearts, Blossom, Together, Rain, Moon Cat, Ducks, Floating and Mist are alive: they move, and follow the mouse a little. They stop while a window covers them. Only the ashikuOS desktop changes. Your Windows wallpaper stays as it is and comes back when you quit.");
         }
 
         static void Side()
@@ -154,7 +185,7 @@ namespace AshikuOS
             query = ""; double ht = Math.Min(680, UI.PH - 170); var g = new Grid { Height = ht, Width = 800 }; g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(232) }); g.ColumnDefinitions.Add(new ColumnDefinition());
             var sb = new Border { CornerRadius = new CornerRadius(12, 0, 0, 12), Background = UI.B(UI.Dark ? "#232429" : "#E8EBF1"), BorderBrush = UI.Line, BorderThickness = new Thickness(0, 0, 1, 0), Margin = new Thickness(1) }; g.Children.Add(sb); var dp = new DockPanel { Margin = new Thickness(10, 46, 10, 10) }; sb.Child = dp;
             var fb = new Border { Height = 28, CornerRadius = new CornerRadius(7), Background = UI.B(UI.Dark ? "#18FFFFFF" : "#12000000"), Margin = new Thickness(0, 0, 0, 10) }; var fg = new Grid(); var gl = UI.G(0xE721, 12, UI.Sub); gl.HorizontalAlignment = HorizontalAlignment.Left; gl.Margin = new Thickness(9, 0, 0, 0); fg.Children.Add(gl); var hint = UI.T("Search", 12.5, UI.Sub); hint.Margin = new Thickness(29, 0, 0, 0); hint.IsHitTestVisible = false; fg.Children.Add(hint);
-            var find = new TextBox { Background = Brushes.Transparent, BorderThickness = new Thickness(0), Foreground = UI.Text, CaretBrush = UI.Text, FontSize = 12.5, Margin = new Thickness(26, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center }; find.TextChanged += delegate { hint.Visibility = find.Text == "" ? Visibility.Visible : Visibility.Hidden; query = find.Text; Side(); }; fg.Children.Add(find); fb.Child = fg; DockPanel.SetDock(fb, System.Windows.Controls.Dock.Top); dp.Children.Add(fb);
+            var find = new TextBox { Background = Brushes.Transparent, BorderThickness = new Thickness(0), Foreground = UI.Text, CaretBrush = UI.Text, FontSize = UI.Size(12.5), Margin = new Thickness(26, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center }; find.TextChanged += delegate { hint.Visibility = find.Text == "" ? Visibility.Visible : Visibility.Hidden; query = find.Text; Side(); }; fg.Children.Add(find); fb.Child = fg; DockPanel.SetDock(fb, System.Windows.Controls.Dock.Top); dp.Children.Add(fb);
             side = new StackPanel(); dp.Children.Add(new ScrollViewer { Content = side, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden });
             var main = new Grid(); Grid.SetColumn(main, 1); g.Children.Add(main); main.RowDefinitions.Add(new RowDefinition { Height = new GridLength(50) }); main.RowDefinitions.Add(new RowDefinition()); head = UI.T("", 16, UI.Text, FontWeights.Bold); head.Margin = new Thickness(24, 6, 0, 0); main.Children.Add(head);
             view = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Margin = new Thickness(0, 0, 2, 12) }; view.Resources.Add(typeof(System.Windows.Controls.Primitives.ScrollBar), FinderWin.BarStyle()); Grid.SetRow(view, 1); main.Children.Add(view); Go(pane);

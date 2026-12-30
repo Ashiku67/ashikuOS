@@ -76,7 +76,7 @@ namespace AshikuOS
         }
         public void Net(bool up, bool wifi) { net.Data = wifi || !up ? Fan : Wire; net.Opacity = up ? 1 : .35; }
         // The screen you are not working on shows its own app, dimmed.
-        public void Focus(bool on) { left.Opacity = right.Opacity = on ? 1 : .45; }
+        public void Focus(bool on) { left.Opacity = right.Opacity = on ? 1 : .7; }
         public void SetApp(AppInfo a, IntPtr h) { cur = a; curWin = h; if (appName.Text != a.Name) { appName.Text = a.Name; titles["Go"].Visibility = a == Apps.Finder ? Visibility.Visible : Visibility.Collapsed; } }
 
         public static void Go(string uri) { if (!SettingsWin.Take(uri)) Raw(uri); }

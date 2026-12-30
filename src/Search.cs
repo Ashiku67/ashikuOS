@@ -121,7 +121,7 @@ namespace AshikuOS
             for (int i = 0; i < shown.Count; i++)
             {
                 var a = shown[i]; int pg = i / (Cols * Rows), k = i % (Cols * Rows); var im = new Image { Width = ic, Height = ic, Source = a.Icon }; RenderOptions.SetBitmapScalingMode(im, BitmapScalingMode.HighQuality);
-                if (a.Icon == null) { var b = im; W.Dispatcher.BeginInvoke(DispatcherPriority.Background, (Action)delegate { if (closing) return; Apps.Icon(a); b.Source = a.Icon; }); }
+                if (a.Icon == null && i < Cols * Rows && Apps.Quick(a)) { Apps.Icon(a); im.Source = a.Icon; } if (a.Icon == null) { var b = im; W.Dispatcher.BeginInvoke(DispatcherPriority.Background, (Action)delegate { if (closing) return; Apps.Icon(a); b.Source = a.Icon; }); }
                 var t = UI.T(a.Name, 13, Brushes.White, FontWeights.Medium); t.HorizontalAlignment = HorizontalAlignment.Center; t.MaxWidth = cw - 26; t.Margin = new Thickness(0, 7, 0, 0);
                 var sp = new StackPanel { Background = Brushes.Transparent, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }; sp.Children.Add(im); sp.Children.Add(t);
                 sp.MouseLeftButtonDown += delegate { im.Opacity = .6; }; sp.MouseLeave += delegate { im.Opacity = 1; }; UI.Click(sp, delegate { Go(a); });

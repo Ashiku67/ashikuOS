@@ -36,12 +36,14 @@ namespace AshikuOS
         void Paint() { bool h = IsMouseOver; for (int i = 0; i < 3; i++) { bool ok = i == 0 || (i == 1 ? mn : mx); e[i].Fill = UI.B(ok && (act || h) ? on[i] : "#C4C5C9"); g[i].Visibility = h && ok ? Visibility.Visible : Visibility.Hidden; } }
     }
 
-    // Draws a macOS title bar over ordinary windows. Apps that paint their own title bar (browsers and so on)
-    // get a slim strip on top instead, so none of their tabs or menus are covered. Nothing inside the apps is changed.
+    // Draws a macOS title bar over ordinary windows. Apps that paint their own title bar (browsers and so on) get the
+    // buttons in that same row, so no space is lost: on the left when that corner is empty, in the menu bar when the window
+    // fills the screen, otherwise in the place of the app's own buttons. A separate row on top is a choice in Settings.
     static class Frames
     {
-        const int StripH = 32;
-        class F { public IntPtr H; public Window Bar, Patch; public Border Bg, PatchBg; public Lights L; public TextBlock T; public bool Std; public Color C; public bool Sampled; public string BKey = ""; public int BL, BB, Tries; }
+        const int StripH = 32, LeftW = 84;
+        class F { public bool Left; public string LKey = ""; public Lights R; public IntPtr H; public Window Bar, Patch; public Border Bg, PatchBg; public Lights L; public TextBlock T; public bool Std; public Color C; public bool Sampled; public string BKey = ""; public int BL, BB, Tries; }
+        static bool Row { get { return Conf.Get("strip", "0") == "1"; } }
         static readonly Dictionary<IntPtr, F> all = new Dictionary<IntPtr, F>(); static readonly List<IntPtr> hooks = new List<IntPtr>(); static EvProc proc; static DispatcherTimer soon, later; static F dragging;
         public static bool On { get { return Conf.Get("lights", "1") == "1"; } }
 
@@ -68,7 +70,7 @@ namespace AshikuOS
             at = new RECT(); F f; if (!all.TryGetValue(h, out f) || !f.Std || !f.Bar.IsVisible) return null; N.GetWindowRect(Hw(f.Bar), out at); int w = at.R - at.L, t = at.B - at.T; if (w < 1 || t < 1) return null;
             var r = new RenderTargetBitmap(w, t, 96 * App.S, 96 * App.S, PixelFormats.Pbgra32); r.Render((Visual)f.Bar.Content); r.Freeze(); return r;
         }
-        public static string Info(IntPtr h) { F f; if (!all.TryGetValue(h, out f)) return "no frame"; RECT b, p = new RECT(), w; N.GetWindowRect(Hw(f.Bar), out b); if (f.Patch != null) N.GetWindowRect(Hw(f.Patch), out p); N.GetWindowRect(h, out w); return (f.Std ? "std" : "custom") + " win=" + S(w) + " bar=" + S(b) + " " + f.Bar.Visibility + (f.Patch == null ? "" : " patch=" + S(p) + " " + f.Patch.Visibility); }
+        public static string Info(IntPtr h) { F f; if (!all.TryGetValue(h, out f)) return "no frame"; RECT b, p = new RECT(), w; N.GetWindowRect(Hw(f.Bar), out b); if (f.Patch != null) N.GetWindowRect(Hw(f.Patch), out p); N.GetWindowRect(h, out w); return (f.Std ? "std" : "custom" + (f.Left ? " left" : " right")) + " win=" + S(w) + " bar=" + S(b) + " " + f.Bar.Visibility + (f.Patch == null ? "" : " patch=" + S(p) + " " + f.Patch.Visibility); }
         static string S(RECT r) { return r.L + "," + r.T + "," + (r.R - r.L) + "x" + (r.B - r.T); }
 
         public static void Start()
@@ -113,21 +115,22 @@ namespace AshikuOS
 
         static void Event(IntPtr hook, uint ev, IntPtr h, int obj, int child, uint th, uint t)
         {
-            if (obj != 0 || child != 0) return; if (ev == 0x8002) Adopt.Shown(h); F f; bool known = all.TryGetValue(h, out f);
+            if (obj != 0 || child != 0) return; if (ev == 3 || ev == 0x16 || ev == 0x17 || (ev == 0x8001 || ev == 0x8002 || ev == 0x8003) && (N.GetWindow(h, 4) == IntPtr.Zero)) App.Soon(); if (ev == 0x8002) Adopt.Shown(h); F f; bool known = all.TryGetValue(h, out f);
             if (ev == 0x800B) { if (known) Place(f, false); return; }
-            if (ev == 0x800C) { if (known && f.T != null) f.T.Text = N.Text(h); return; }
+            if (ev == 0x800C) { if (known && !f.Std) f.LKey = ""; if (known && f.T != null) f.T.Text = N.Text(h); return; }
             if (known || ev == 3 || ev == 0x8002 || ev == 0x17 || ev == 0x16) { soon.Stop(); soon.Start(); if (ev == 3) { later.Stop(); later.Start(); } }
         }
 
-        public static void Sync()
+        public static void Sync() { Sync(null); }
+        public static void Sync(List<Win> ws)
         {
-            if (hooks.Count == 0) return; if (Mission.Shown) { foreach (var f in all.Values) { Hide(f.Bar); Hide(f.Patch); } return; } var ws = Apps.Windows(); var live = new HashSet<IntPtr>(); IntPtr fg = N.GetForegroundWindow(); var tops = new Dictionary<string, IntPtr>();
+            if (hooks.Count == 0) return; if (Mission.Shown) { foreach (var f in all.Values) { Hide(f.Bar); Hide(f.Patch); } return; } ws = ws ?? Apps.Windows(); var live = new HashSet<IntPtr>(); IntPtr fg = N.GetForegroundWindow(); var tops = new Dictionary<string, IntPtr>();
             foreach (var w in ws)
             {
                 IntPtr h = w.H; if (Only != null && !Only.Contains(h) || FinderWin.Mine(h) || Viewer.Mine(h) || SettingsWin.Mine(h)) continue; int st = N.GetWindowLong(h, -16); if (N.IsIconic(h)) continue; string scr = System.Windows.Forms.Screen.FromHandle(h).DeviceName; bool first = !tops.ContainsKey(scr) && N.IsZoomed(h); if (first) tops[scr] = IntPtr.Zero;
                 if (((st & 0xC00000) != 0xC00000 || (st & 0x80000) == 0) && (st & 0x60000) != 0x60000) continue; // framed, or frameless but resizable (Electron apps)
                 F f; if (!all.TryGetValue(h, out f)) { if (!PostMessage(h, 0, IntPtr.Zero, IntPtr.Zero) && Marshal.GetLastWin32Error() == 5) continue; f = Make(h); all[h] = f; }
-                live.Add(h); f.L.State(h == fg, (st & 0x20000) != 0, (st & 0x10000) != 0); if (f.T != null) f.T.Opacity = h == fg ? 1 : .5; if (first && !f.Std && f.Tries > 4) tops[scr] = h; if (!f.Std) Sample(f); Place(f, true);
+                live.Add(h); f.L.State(h == fg, (st & 0x20000) != 0, (st & 0x10000) != 0); if (f.T != null) f.T.Opacity = h == fg ? 1 : .5; if (f.R != null) f.R.State(h == fg, (st & 0x20000) != 0, (st & 0x10000) != 0); if (!f.Std) { Sample(f); if (!Row) Corner(f, h == fg); } Place(f, true); if (first && !f.Std && (Row ? f.Tries > 4 : !f.Left)) tops[scr] = h;
             }
             foreach (var f in all.Values.Where(z => !live.Contains(z.H)).ToList()) Drop(f);
             foreach (var b in App.Bars) { IntPtr h; tops.TryGetValue(b.Scr.DeviceName, out h); b.SetMax(h); }
@@ -139,10 +142,18 @@ namespace AshikuOS
             RECT r; N.GetWindowRect(h, out r); var p = new POINT(); ClientToScreen(h, ref p); var f = new F { H = h, Std = p.Y - r.T >= 22, C = Icons.C(UI.Dark ? "#2C2D31" : "#ECECEF") }; bool z = N.IsZoomed(h); if ((N.GetWindowLong(h, -16) & 0xC00000) != 0xC00000) f.Std = false; if (z && p.Y - r.T < 28) f.Std = false;
             f.Bar = Bare(out f.Bg); var g = new Grid(); f.L = new Lights { Target = delegate { return h; }, Margin = new Thickness(10, 0, 0, 0) }; g.Children.Add(f.L);
             if (f.Std) { f.T = UI.T(N.Text(h), 13, UI.Text, FontWeights.SemiBold); f.T.HorizontalAlignment = HorizontalAlignment.Center; f.T.Margin = new Thickness(88, 0, 88, 0); f.T.IsHitTestVisible = false; g.Children.Add(f.T); }
-            f.Bg.Child = g; Drag(f, f.Bg); if (!f.Std) { f.Patch = Bare(out f.PatchBg); Drag(f, f.PatchBg); } return f;
+            f.Bg.Child = g; Drag(f, f.Bg); if (!f.Std) { f.Patch = Bare(out f.PatchBg); f.R = new Lights { Target = delegate { return h; }, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 0, 8, 0) }; f.PatchBg.Child = f.R; Drag(f, f.PatchBg); } return f;
         }
         static Window Bare(out Border b) { var w = UI.Bare(); w.Topmost = false; w.ShowActivated = false; b = new Border(); w.Content = b; w.Left = -9000; w.Width = 10; w.Height = 10; N.NoActivate(w); return w; }
 
+        // Is the left end of the app's own top row free? Asks the app what is there, then looks whether anything is drawn.
+        static void Corner(F f, bool front)
+        {
+            RECT v; if (!front || !Vis(f.H, out v)) return; string key = (v.R - v.L) + "/" + N.IsZoomed(f.H); if (f.LKey == key) return;
+            int y = v.T + (int)(17 * App.S), n = (int)(LeftW * App.S); for (int x = 8; x < n; x += 7) { IntPtr r; if (SendMessageTimeout(f.H, 0x84, IntPtr.Zero, (IntPtr)((y << 16) | ((v.L + x) & 0xFFFF)), 2, 60, out r) == IntPtr.Zero) return; if ((int)r != 2) { f.LKey = key; f.Left = false; return; } }
+            if (f.Left) { f.LKey = key; return; } foreach (int x in new[] { 8, n / 2, n }) if (GetAncestor(WindowFromPoint(new POINT { X = v.L + x, Y = y }), 2) != f.H) return;
+            using (var b = new System.Drawing.Bitmap(n - 6, (int)(22 * App.S))) { using (var g = System.Drawing.Graphics.FromImage(b)) g.CopyFromScreen(v.L + 6, v.T + (int)(5 * App.S), 0, 0, b.Size); int lo = 765, hi = 0; for (int i = 0; i < b.Width; i += 2) for (int j = 0; j < b.Height; j += 2) { var q = b.GetPixel(i, j); int t = q.R + q.G + q.B; lo = Math.Min(lo, t); hi = Math.Max(hi, t); } f.LKey = key; f.Left = hi - lo < 36; }
+        }
         static void Sample(F f)
         {
             RECT v, c; if (!Vis(f.H, out v) || !Buttons(f, v, out c)) return; var p = new POINT { X = c.L - 7, Y = v.T + (N.IsZoomed(f.H) ? 5 : 9) }; if (GetAncestor(WindowFromPoint(p), 2) != f.H) return;
@@ -173,7 +184,14 @@ namespace AshikuOS
                 var p = new POINT(); ClientToScreen(h, ref p); int bottom = Math.Min(p.Y, w.T + CapH); if (bottom - v.T < 12) { Hide(f.Bar); return; }
                 f.Bg.CornerRadius = new CornerRadius(rad, rad, 0, 0); f.Bg.Background = new LinearGradientBrush(Icons.C(UI.Dark ? "#3A3B40" : "#F6F6F8"), Icons.C(UI.Dark ? "#2F3034" : "#E9E9EC"), 90); Put(f.Bar, v.L, v.T, v.R - v.L, bottom - v.T); if (order) Above(bar, h); Show(f.Bar); return;
             }
-            var br = new SolidColorBrush(f.C); int sh = (int)(StripH * App.S);
+            var br = new SolidColorBrush(f.C); br.Freeze(); int sh = (int)(StripH * App.S); RECT c = v;
+            if (!Row)
+            {
+                if (z && w.T < System.Windows.Forms.Screen.FromHandle(h).WorkingArea.Top - 16) { Hide(f.Bar); Hide(f.Patch); return; } bool own = f.Sampled && Buttons(f, v, out c); if (!own) c = v; int tall = own ? c.B - c.T : (int)(30 * App.S);
+                if (f.Left && f.Sampled) { f.Bg.CornerRadius = new CornerRadius(rad, 0, 0, 0); f.Bg.Background = br; f.L.VerticalAlignment = VerticalAlignment.Center; f.L.Margin = new Thickness(8, 0, 0, 0); Put(f.Bar, v.L, v.T, (int)(LeftW * App.S), tall); if (order) Above(bar, h); Show(f.Bar); } else Hide(f.Bar);
+                if (own) { f.R.Visibility = f.Left || z ? Visibility.Collapsed : Visibility.Visible; f.PatchBg.Background = br; f.PatchBg.CornerRadius = new CornerRadius(0, rad, 0, 0); Put(f.Patch, c.L, c.T, c.R - c.L, tall); if (order) Above(Hw(f.Patch), h); Show(f.Patch); } else Hide(f.Patch);
+                return;
+            }
             if (z)
             {
                 // Browsers refuse to move while maximised, so do what a Mac does: an ordinary window that fills the screen.
@@ -188,7 +206,7 @@ namespace AshikuOS
                 if (order && dragging == null && v.T - sh < wa.Top && v.T >= wa.Top - 2 && N.GetAsyncKeyState(1) >= 0) { int d = wa.Top + sh - v.T; int nh = w.B - w.T - (v.B + d > wa.Bottom ? d : 0); N.SetWindowPos(h, IntPtr.Zero, w.L, w.T + d, w.R - w.L, nh, 0x4014); }
                 f.Bg.CornerRadius = full ? new CornerRadius(0) : new CornerRadius(9, 9, 0, 0); f.Bg.Background = br; Put(f.Bar, v.L, v.T - sh, v.R - v.L, sh + (int)(12 * App.S)); f.L.VerticalAlignment = VerticalAlignment.Top; f.L.Margin = new Thickness(10, 5, 0, 0); if (order && N.GetWindow(h, 2) != bar) N.SetWindowPos(bar, h, 0, 0, 0, 0, 0x13); Show(f.Bar);
             }
-            RECT c; if (f.Sampled && Buttons(f, v, out c)) { f.PatchBg.Background = br; f.PatchBg.CornerRadius = new CornerRadius(0, rad, 0, 0); Put(f.Patch, c.L, c.T, c.R - c.L, c.B - c.T); if (order) Above(Hw(f.Patch), h); Show(f.Patch); } else Hide(f.Patch);
+            if (f.Sampled && Buttons(f, v, out c)) { f.PatchBg.Background = br; f.PatchBg.CornerRadius = new CornerRadius(0, rad, 0, 0); Put(f.Patch, c.L, c.T, c.R - c.L, c.B - c.T); if (order) Above(Hw(f.Patch), h); Show(f.Patch); } else Hide(f.Patch);
         }
         static IntPtr Hw(Window w) { return new WindowInteropHelper(w).Handle; }
         static void Hide(Window w) { if (w != null && w.Visibility == Visibility.Visible) w.Hide(); }
@@ -211,7 +229,7 @@ namespace AshikuOS
             {
                 if (dragging != f || !b.IsMouseCaptured) return; POINT p; N.GetCursorPos(out p); if (!moved && Math.Abs(p.X - s.X) + Math.Abs(p.Y - s.Y) < 5) return;
                 if (!moved && N.IsZoomed(f.H)) { double k = (p.X - r0.L) / (double)(r0.R - r0.L); N.ShowWindow(f.H, 9); N.GetWindowRect(f.H, out r0); int wd = r0.R - r0.L; r0.L = p.X - (int)(wd * k); r0.T = p.Y - (f.Std ? 12 : 0); s = p; }
-                moved = true; var wa = System.Windows.Forms.Screen.FromPoint(new System.Drawing.Point(p.X, p.Y)).WorkingArea; int y = Math.Max(wa.Top + (f.Std ? 0 : (int)(StripH * App.S)), r0.T + p.Y - s.Y); N.SetWindowPos(f.H, IntPtr.Zero, r0.L + p.X - s.X, y, 0, 0, 0x4015);
+                moved = true; var wa = System.Windows.Forms.Screen.FromPoint(new System.Drawing.Point(p.X, p.Y)).WorkingArea; int y = Math.Max(wa.Top + (f.Std || !Row ? 0 : (int)(StripH * App.S)), r0.T + p.Y - s.Y); N.SetWindowPos(f.H, IntPtr.Zero, r0.L + p.X - s.X, y, 0, 0, 0x4015);
             };
             b.MouseLeftButtonUp += delegate { b.ReleaseMouseCapture(); }; b.LostMouseCapture += delegate { if (dragging == f) dragging = null; };
         }

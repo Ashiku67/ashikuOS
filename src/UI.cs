@@ -19,13 +19,13 @@ namespace AshikuOS
     {
         public static bool Dark = Conf.Get("dark", "0") == "1";
         // Text for reading sizes, Display for titles. Both are Inter without Windows hinting (tools/make-fonts.py).
-        public static readonly FontFamily Font = MakeFont("Text"), Big = MakeFont("Display");
-        static FontFamily MakeFont(string cut) { string d = System.IO.Path.Combine(Conf.Dir, "fonts"); const string rest = "Segoe UI Variable Text, Segoe UI, Nirmala UI"; return File.Exists(System.IO.Path.Combine(d, "ashikuOS" + cut + "-Regular.ttf")) ? new FontFamily(new Uri(d + "\\"), "./#ashikuOS " + cut + ", " + rest) : new FontFamily("Inter, " + rest); }
+        public static FontFamily Font = Lettering.Family(Lettering.Name, "Text"), Big = Lettering.Family(Lettering.Name, "Display"); public static readonly FontFamily Mark = Lettering.Family(Lettering.Own, "Text");
+        public static void Reletter() { Font = Lettering.Family(Lettering.Name, "Text"); Big = Lettering.Family(Lettering.Name, "Display"); }
         public static readonly FontFamily Sym = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets");
         public static readonly Brush Blue = B("#0A7AFF");
         public static Brush B(string h) { var b = new SolidColorBrush(Icons.C(h)); b.Freeze(); return b; }
-        public static Brush Text { get { return B(Dark ? "#F5F5F7" : "#1D1D1F"); } }
-        public static Brush Sub { get { return B(Dark ? "#C4C4CA" : "#46464C"); } }
+        public static Brush Text { get { return B(Dark ? "#FFFFFF" : "#111113"); } }
+        public static Brush Sub { get { return B(Dark ? "#DCDCE1" : "#313136"); } }
         static double Clear { get { return Conf.Num("glass", .55); } }
         static Brush A(double a, byte r, byte g, byte b) { var x = new SolidColorBrush(Color.FromArgb((byte)(Math.Max(0, Math.Min(1, a)) * 255), r, g, b)); x.Freeze(); return x; }
         public static Brush Tint { get { return Dark ? A(.80 - .42 * Clear, 24, 25, 30) : A(.86 - .50 * Clear, 248, 249, 252); } }
@@ -41,10 +41,12 @@ namespace AshikuOS
         public static double PH { get { return SystemParameters.PrimaryScreenHeight; } }
 
         // Sizes at which small letters fill whole pixels (see tools/make-fonts.py), so text is sharp and easy to read.
-        public static double Size(double z) { return z < 10.5 || z >= 18 ? z : z < 12.3 ? 12.25 : z < 14.3 ? 14 : 15.75; }
+        public static double Size(double z) { return z >= 19 ? z : (z < 10.5 ? 12.25 : z < 12.3 ? 14 : z < 14.3 ? 15.75 : 17.5) + 1.75 * Lettering.Step; }
+        // Thin strokes turn grey on an ordinary screen, so small text is never lighter than Medium.
+        static FontWeight Heavier(FontWeight w, double size) { int k = Lettering.Weight, o = w.ToOpenTypeWeight(); return size >= 19 ? w : o < 500 ? (k == 0 ? FontWeights.Normal : k == 1 ? FontWeights.Medium : FontWeights.SemiBold) : k == 2 && o < 700 ? FontWeights.Bold : w; }
         public static TextBlock T(string s, double size, Brush b, FontWeight? w = null)
         {
-            var t = new TextBlock { Text = s, FontSize = Size(size), Foreground = b, FontFamily = size >= 19 ? Big : Font, FontWeight = w ?? FontWeights.Normal, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis }; TextOptions.SetTextRenderingMode(t, TextRenderingMode.Grayscale); return t;
+            var t = new TextBlock { Text = s, FontSize = Size(size), Foreground = b, FontFamily = size >= 19 ? Big : Font, FontWeight = Heavier(w ?? FontWeights.Normal, size), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis }; Lettering.Dress(t); return t;
         }
         public static TextBlock G(int code, double size, Brush b)
         {
@@ -96,7 +98,7 @@ namespace AshikuOS
         // Glass made from what is really on screen behind the panel.
         public static Brush LiveGlass(double x, double y, double w, double h)
         {
-            if (App.Test) return WallGlass(x, y, w, h);
+            if (App.Test || App.Light) return WallGlass(x, y, w, h);
             try
             {
                 double S = App.S; int pw = Math.Max(1, (int)(w * S)), ph = Math.Max(1, (int)(h * S));
@@ -124,7 +126,7 @@ namespace AshikuOS
         public static void Place(Window w, double x, double y) { w.Tag = new Point(x, y); w.Left = App.Test ? -9000 : x; w.Top = y; }
         public static Window Bare()
         {
-            return new Window { WindowStyle = WindowStyle.None, AllowsTransparency = true, Background = Brushes.Transparent, ShowInTaskbar = false, Topmost = true, ResizeMode = ResizeMode.NoResize, WindowStartupLocation = WindowStartupLocation.Manual, UseLayoutRounding = true, FontFamily = Font, Title = "ashikuOS" };
+            var w = new Window { WindowStyle = WindowStyle.None, AllowsTransparency = true, Background = Brushes.Transparent, ShowInTaskbar = false, Topmost = !App.Calm, ResizeMode = ResizeMode.NoResize, WindowStartupLocation = WindowStartupLocation.Manual, UseLayoutRounding = true, FontFamily = Font, Title = "ashikuOS" }; Lettering.Edge(w); return w;
         }
     }
 

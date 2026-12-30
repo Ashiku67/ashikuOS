@@ -123,6 +123,10 @@ namespace AshikuOS
             catch { return ""; }
         }
 
+        [DllImport("kernel32.dll")] static extern bool SetProcessWorkingSetSize(IntPtr p, IntPtr a, IntPtr b);
+        [DllImport("kernel32.dll")] static extern IntPtr GetCurrentProcess();
+        // Hands memory that was only needed for starting back to Windows.
+        public static void Trim() { SetProcessWorkingSetSize(GetCurrentProcess(), (IntPtr)(-1), (IntPtr)(-1)); }
         public static BitmapSource ShellIcon(string parsing, int px, int flags = 4)
         {
             try

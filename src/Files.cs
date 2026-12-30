@@ -130,10 +130,12 @@ namespace AshikuOS
         public Tile(FI f, double size, bool desk)
         {
             F = f; this.desk = desk; Width = desk ? 116 : size + 44; Background = Brushes.Transparent; Im = new Image { Width = size, Height = size, Stretch = Stretch.Uniform }; RenderOptions.SetBitmapScalingMode(Im, BitmapScalingMode.HighQuality);
-            back = new Border { Padding = new Thickness(5), CornerRadius = new CornerRadius(8), HorizontalAlignment = HorizontalAlignment.Center, Child = Im }; tx = UI.T(f.Shown, desk ? 11.5 : 12, desk ? Brushes.White : UI.Text, desk ? FontWeights.SemiBold : FontWeights.Normal); tx.TextWrapping = TextWrapping.Wrap; tx.TextAlignment = TextAlignment.Center; tx.MaxHeight = 34; tx.LineHeight = 16;
-            if (desk) tx.Effect = new DropShadowEffect { BlurRadius = 3, ShadowDepth = 1, Direction = 270, Opacity = .75 }; lab = new Border { CornerRadius = new CornerRadius(4), Padding = new Thickness(5, 0, 5, 1), Margin = new Thickness(0, 2, 0, 0), HorizontalAlignment = HorizontalAlignment.Center, Child = tx }; Children.Add(back); Children.Add(lab); FileIcons.Set(f, Im, 256);
+            back = new Border { Padding = new Thickness(5), CornerRadius = new CornerRadius(8), HorizontalAlignment = HorizontalAlignment.Center, Child = Im }; tx = UI.T(f.Shown, desk ? 11.5 : 12, desk ? Brushes.White : UI.Text, desk ? FontWeights.SemiBold : FontWeights.Normal); tx.TextWrapping = TextWrapping.Wrap; tx.TextAlignment = TextAlignment.Center; tx.LineHeight = Math.Ceiling(tx.FontSize * 1.22); tx.MaxHeight = tx.LineHeight * 2 + 1;
+            if (desk) tx.Effect = new DropShadowEffect { BlurRadius = 3, ShadowDepth = 1, Direction = 270, Opacity = .75 }; lab = new Border { CornerRadius = new CornerRadius(4), Padding = new Thickness(5, 0, 5, 1), Margin = new Thickness(0, 2, 0, 0), HorizontalAlignment = HorizontalAlignment.Center, Background = Plain, Child = tx }; Children.Add(back); Children.Add(lab); FileIcons.Set(f, Im, 256);
         }
-        public void Select(bool on) { back.Background = on ? UI.B(desk ? "#50000000" : UI.Dark ? "#30FFFFFF" : "#1C000000") : Brushes.Transparent; lab.Background = on ? UI.Blue : Brushes.Transparent; tx.Foreground = on || desk ? Brushes.White : UI.Text; }
+        // On the desktop a soft dark plate keeps names readable over any picture.
+        Brush Plain { get { return desk ? UI.B("#5C000000") : Brushes.Transparent; } }
+        public void Select(bool on) { back.Background = on ? UI.B(desk ? "#50000000" : UI.Dark ? "#30FFFFFF" : "#1C000000") : Brushes.Transparent; lab.Background = on ? UI.Blue : Plain; tx.Foreground = on || desk ? Brushes.White : UI.Text; }
         public void Rename()
         {
             if (F.Path == null) return; bool done = false; var tb = new TextBox { Text = F.Name, FontSize = UI.Size(12), FontFamily = UI.Font, MinWidth = 60, MaxWidth = Width, TextAlignment = TextAlignment.Center, BorderBrush = UI.Blue }; lab.Child = tb; lab.Background = Brushes.White;

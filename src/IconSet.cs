@@ -22,7 +22,7 @@ namespace AshikuOS
         }
         static void Glyph(string names, string a, string b, int code, string ink = "#FFFFFF", double size = 62)
         {
-            foreach (string n in names.Split('|')) map[n] = delegate(DrawingContext d) { Tile(d, a, b); Text(d, ((char)code).ToString(), UI.Sym, size, B("#22000000"), 64, 66.5, FontWeights.Normal); Text(d, ((char)code).ToString(), UI.Sym, size, B(ink), 64, 64, FontWeights.Normal); };
+            foreach (string n in names.Split('|')) map[n] = delegate(DrawingContext d) { Tile(d, a, b); Text(d, ((char)code).ToString(), UI.Sym, size + 4, B("#30000000"), 64, 67, FontWeights.Normal); Text(d, ((char)code).ToString(), UI.Sym, size + 4, B(ink), 64, 64, FontWeights.Normal); };
         }
         static void Own(string names, Action<DrawingContext> f) { foreach (string n in names.Split('|')) map[n] = f; }
         static Pen P(string c, double w) { return new Pen(B(c), w) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round, LineJoin = PenLineJoin.Round }; }
@@ -40,10 +40,15 @@ namespace AshikuOS
 
             Glyph("ODBC Data Sources*|iSCSI Initiator|Recovery Drive|Defragment*", "#D3D7DF", "#8D94A1", 0xEDA2, "#33363D"); Glyph("Steps Recorder", "#FF6961", "#D91E36", 0xE7C8); Glyph("Windows Defender Firewall*", "#FFB25A", "#E8590C", 0xE83D); Glyph("Windows Memory Diagnostic", "#5AD1A0", "#148F63", 0xE950); Glyph("Windows Backup", "#6EC6FF", "#1C6FE8", 0xE753); Glyph("PC Health Check", "#FFFFFF", "#ECEEF2", 0xEB52, "#FF2D55");
             Glyph("Office Language*", "#6EC6FF", "#1C6FE8", 0xE774); Glyph("Start Service", "#5BD675", "#1E9E3E", 0xE768); Glyph("Stop Service", "#FF6961", "#D91E36", 0xE71A); Glyph("Spreadsheet Compare|Database Compare", "#4CC38A", "#107C41", 0xE9D2); Glyph("Telemetry*", "#9AA3B2", "#535B6A", 0xE9D9); Glyph("XAMPP htdocs*", "#7FD0FB", "#2F92DA", 0xE8B7); Glyph("WinRAR|7-Zip*", "#FFD36B", "#E09A12", 0xF012, "#5A3A00"); Glyph("Reload Configuration", "#7DA7E8", "#33609E", 0xE72C);
-            foreach (var o in new[] { "Word|#4B9BFF|#1650B8|W", "Excel|#3CCB82|#0E6B39|X", "PowerPoint|#FF8A5C|#C43518|P", "OneNote|#C77BFF|#7A1FB5|N", "Access|#F2637A|#A5152F|A", "Publisher|#38C6BC|#0A6F69|P", "Outlook*|#4DB4FF|#0B5CBF|O" })
+            foreach (var o in new[] { "Word|#4B9BFF|#1650B8|W", "Excel|#3CCB82|#0E6B39|X", "PowerPoint|#FF8A5C|#C43518|P", "OneNote|#C77BFF|#7A1FB5|N", "Access|#F2637A|#A5152F|A", "Publisher|#38C6BC|#0A6F69|P" })
             {
-                var q = o.Split('|'); Own(q[0], delegate(DrawingContext d) { Tile(d, q[1], q[2]); d.PushClip(Icons.Squircle(8, 8, 112)); d.DrawGeometry(B("#1CFFFFFF"), null, Geometry.Parse("M8,8 L92,8 L40,120 L8,120 Z")); d.DrawGeometry(B("#14FFFFFF"), null, Geometry.Parse("M8,8 L58,8 L8,112 Z")); d.Pop(); Text(d, q[3], UI.Font, 72, B("#2A000000"), 64, 66.5, FontWeights.Bold); Text(d, q[3], UI.Font, 72, B("#FFFFFF"), 64, 64, FontWeights.Bold); });
+                var q = o.Split('|'); Own(q[0], delegate(DrawingContext d) { Tile(d, q[1], q[2]); d.PushClip(Icons.Squircle(8, 8, 112)); d.DrawGeometry(B("#1CFFFFFF"), null, Geometry.Parse("M8,8 L92,8 L40,120 L8,120 Z")); d.DrawGeometry(B("#14FFFFFF"), null, Geometry.Parse("M8,8 L58,8 L8,112 Z")); d.Pop(); Text(d, q[3], UI.Mark, 72, B("#2A000000"), 64, 66.5, FontWeights.Bold); Text(d, q[3], UI.Mark, 72, B("#FFFFFF"), 64, 64, FontWeights.Bold); });
             }
+            Own("Outlook*", delegate(DrawingContext d)
+            {
+                Tile(d, "#4FC1FF", "#0A4FD6"); d.DrawGeometry(Icons.Grad("#1D7FE8", "#0B4CB8"), null, Geometry.Parse("M27,58 L64,34 L101,58 L101,92 Q101,98 95,98 L33,98 Q27,98 27,92 Z")); d.DrawRoundedRectangle(Icons.Grad("#FFFFFF", "#E8F3FF"), null, new Rect(37, 28, 54, 50), 5, 5); foreach (int y in new[] { 40, 50 }) d.DrawLine(P("#9CC8F7", 3.6), new Point(47, y), new Point(y == 40 ? 81 : 70, y));
+                d.DrawGeometry(Icons.Grad("#D9ECFF", "#A9D0FF"), null, Geometry.Parse("M27,58 L64,82 L101,58 L101,92 Q101,98 95,98 L33,98 Q27,98 27,92 Z")); d.DrawGeometry(Icons.Grad("#FFFFFF", "#CFE5FF"), null, Geometry.Parse("M29,96.5 L58,75.5 Q64,71.5 70,75.5 L99,96.5 Q97.5,98 95,98 L33,98 Q30.5,98 29,96.5 Z"));
+            });
             Own("Preview", delegate(DrawingContext d)
             {
                 Tile(d, "#EAF6FF", "#A9D4F5"); d.PushTransform(new RotateTransform(-7, 60, 60)); d.DrawRectangle(B("#22000000"), null, new Rect(26, 30, 66, 58)); d.DrawRectangle(Brushes.White, null, new Rect(25, 28, 66, 58)); d.PushClip(new RectangleGeometry(new Rect(30, 33, 56, 42))); d.DrawRectangle(Icons.Grad("#5DB8F5", "#CDEBFF"), null, new Rect(30, 33, 56, 42)); d.DrawEllipse(B("#FFE27A"), null, new Point(74, 44), 6, 6); d.DrawGeometry(B("#4C9A6A"), null, Geometry.Parse("M30,75 L47,51 L59,66 L68,57 L86,75 Z")); d.Pop(); d.Pop();
@@ -62,7 +67,7 @@ namespace AshikuOS
             });
             Own("Calendar|Outlook Calendar", delegate(DrawingContext d)
             {
-                Tile(d, "#FFFFFF", "#F6F6F8"); Text(d, DateTime.Today.ToString("MMM", CultureInfo.InvariantCulture).ToUpperInvariant(), UI.Font, 21, B("#FF3B30"), 64, 31, FontWeights.SemiBold); Text(d, DateTime.Today.Day.ToString(), UI.Font, 70, B("#1D1D1F"), 64, 76, FontWeights.Light);
+                Tile(d, "#FFFFFF", "#F6F6F8"); Text(d, DateTime.Today.ToString("MMM", CultureInfo.InvariantCulture).ToUpperInvariant(), UI.Mark, 21, B("#FF3B30"), 64, 31, FontWeights.SemiBold); Text(d, DateTime.Today.Day.ToString(), UI.Mark, 70, B("#1D1D1F"), 64, 76, FontWeights.Light);
             });
             Own("Mail|Windows Mail", delegate(DrawingContext d)
             {
@@ -74,7 +79,7 @@ namespace AshikuOS
             });
             Own("Calculator", delegate(DrawingContext d)
             {
-                Tile(d, "#45474E", "#17181B"); string[] op = { "\u00F7", "\u00D7", "\u2212", "=" }; for (int r = 0; r < 4; r++) for (int c = 0; c < 4; c++) { double x = 28.6 + c * 23.6, y = 28.6 + r * 23.6; d.DrawEllipse(c == 3 ? Icons.Grad("#FFB13D", "#FF8D00") : r == 0 ? Icons.Grad("#C9CBD1", "#A3A6AE") : Icons.Grad("#7C7F87", "#5D6067"), null, new Point(x, y), 10, 10); if (c == 3) Text(d, op[r], UI.Font, 16, Brushes.White, x, y - .6, FontWeights.Medium); }
+                Tile(d, "#45474E", "#17181B"); string[] op = { "\u00F7", "\u00D7", "\u2212", "=" }; for (int r = 0; r < 4; r++) for (int c = 0; c < 4; c++) { double x = 28.6 + c * 23.6, y = 28.6 + r * 23.6; d.DrawEllipse(c == 3 ? Icons.Grad("#FFB13D", "#FF8D00") : r == 0 ? Icons.Grad("#C9CBD1", "#A3A6AE") : Icons.Grad("#7C7F87", "#5D6067"), null, new Point(x, y), 10, 10); if (c == 3) Text(d, op[r], UI.Mark, 16, Brushes.White, x, y - .6, FontWeights.Medium); }
             });
             Own("Terminal|Windows Terminal|Command Prompt|Developer Command Prompt*|Git Bash|Git CMD|SQL Shell*|Node.js command prompt|Install Additional Tools*", delegate(DrawingContext d)
             {
@@ -103,6 +108,7 @@ namespace AshikuOS
             });
         }
 
+        public static bool Has(string name) { return HasCustom(name) || map.ContainsKey(name) || map.Keys.Any(z => z.EndsWith("*") && name.StartsWith(z.TrimEnd('*'), StringComparison.OrdinalIgnoreCase)); }
         public static ImageSource For(string name) { Action<DrawingContext> f; if (!map.TryGetValue(name, out f)) { string k = map.Keys.Where(z => z.EndsWith("*") && name.StartsWith(z.TrimEnd('*'), StringComparison.OrdinalIgnoreCase)).OrderByDescending(z => z.Length).FirstOrDefault(); if (k == null) return null; f = map[k]; } return Icons.Draw(delegate(DrawingContext d) { Icons.Shadow(d); f(d); Icons.Gloss(d); }, 256); }
 
         public static ImageSource Trash(bool full)

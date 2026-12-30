@@ -52,7 +52,7 @@ namespace AshikuOS
         public void Restyle()
         {
             tint.Background = UI.DockTint; sheen.Background = UI.Sheen; sheen.BorderBrush = UI.Rim;
-            tip.Background = UI.B(UI.Dark ? "#F02C2D33" : "#F5F7F7F9"); tip.BorderBrush = UI.Line; tipText.Foreground = UI.Text;
+            tip.Background = UI.B(UI.Dark ? "#F02C2D33" : "#F5F7F7F9"); tip.BorderBrush = UI.Line; tipText.Foreground = UI.Text; tipText.FontFamily = UI.Font; tipText.FontSize = UI.Size(13);
             glass = UI.WallBlur; glassAt = new Rect(0, 0, UI.PW, UI.PH); shelf.Background = new ImageBrush(glass) { Stretch = Stretch.Fill };
             foreach (var i in Items) { if (i.Dot != null) i.Dot.Fill = UI.B(UI.Dark ? "#E6FFFFFF" : "#CC1D1D1F"); if (i.Sep) ((Rectangle)i.El).Fill = UI.B(UI.Dark ? "#50FFFFFF" : "#40000000"); }
             Start();
@@ -63,7 +63,7 @@ namespace AshikuOS
             if (i.Sep) i.El = new Rectangle { Fill = UI.B(UI.Dark ? "#50FFFFFF" : "#40000000") };
             else
             {
-                if (i.App.Icon == null) Apps.Icon(i.App);
+                if (i.Min == IntPtr.Zero) Apps.Icon(i.App, true);
                 var im = new Image { Source = i.App.Icon, Stretch = Stretch.Uniform }; RenderOptions.SetBitmapScalingMode(im, BitmapScalingMode.HighQuality); i.El = im;
                 i.Dot = new Ellipse { Width = 4, Height = 4, Fill = UI.B(UI.Dark ? "#E6FFFFFF" : "#CC1D1D1F"), Visibility = Visibility.Hidden, IsHitTestVisible = false }; cv.Children.Add(i.Dot);
             }
@@ -202,8 +202,8 @@ namespace AshikuOS
                     m.Add(new MItem("Quit", "", delegate { foreach (var h in hs) N.PostMessage(h, 0x10, IntPtr.Zero, IntPtr.Zero); }));
                 }
             }
-            m.Add(MItem.S); m.Add(new MItem("Change Icon…", "", delegate { if (IconSet.Choose(a.Name)) { a.Icon = null; Apps.Icon(a); Redraw(a); } }));
-            if (IconSet.HasCustom(a.Name)) m.Add(new MItem("Reset Icon", "", delegate { IconSet.Reset(a.Name); a.Icon = null; Apps.Icon(a); Redraw(a); }));
+            m.Add(MItem.S); m.Add(new MItem("Change Icon…", "", delegate { if (IconSet.Choose(a.Name)) { a.Icon = null; Apps.Icon(a, true); Redraw(a); } }));
+            if (IconSet.HasCustom(a.Name)) m.Add(new MItem("Reset Icon", "", delegate { IconSet.Reset(a.Name); a.Icon = null; Apps.Icon(a, true); Redraw(a); }));
             Popup(m, i.X + i.Size / 2, i.Size);
         }
 
@@ -217,7 +217,7 @@ namespace AshikuOS
         public bool IsPinned(AppInfo a) { return Items.Any(z => z.App == a && (z.Pinned || z.Fixed)); }
 
         bool quick; readonly Stopwatch clock = new Stopwatch(); public static bool TrashFull;
-        public void SetTrash(bool full) { if (full == TrashFull) return; TrashFull = full; trash.App.Icon = null; Apps.Icon(trash.App); Redraw(trash.App); }
+        public void SetTrash(bool full) { if (full == TrashFull) return; TrashFull = full; trash.App.Icon = null; Apps.Icon(trash.App, true); Redraw(trash.App); }
         public void Sweep(double t) { if (t < 0) { over = false; Start(); return; } over = true; double w = Items.Sum(i => SlotW(i)); mx = (ML - w) / 2 + w * (.5 - .5 * Math.Cos(t * Math.PI * 4)); Start(); }
         void Start() { if (!run) { run = true; CompositionTarget.Rendering += Frame; } }
         public void Simulate(int index) { over = true; mag = 1; double x = (ML - Items.Sum(i => SlotW(i))) / 2; for (int k = 0; k < index; k++) x += SlotW(Items[k]); mx = x + baseSize / 2 + 4; Frame(null, null); }

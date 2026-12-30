@@ -21,7 +21,7 @@ namespace AshikuOS
         [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int a, out RECT v, int n);
         public class Snap { public BitmapSource B; public Rect R; }
         public static readonly Dictionary<IntPtr, Snap> Snaps = new Dictionary<IntPtr, Snap>();
-        public static bool On { get { return Conf.Get("genie", "1") == "1"; } }
+        public static bool On { get { return Conf.Get("genie", "1") == "1" && !App.Light; } }
 
         static Snap Take(IntPtr h)
         {
@@ -69,7 +69,7 @@ namespace AshikuOS
         {
             var s = On && !N.IsIconic(h) ? Take(h) : null; if (s == null) { N.PostMessage(h, 0x112, (IntPtr)0xF020, IntPtr.Zero); return; } if (Snaps.Count > 12) Snaps.Remove(Snaps.Keys.First()); Snaps[h] = s; Point to = App.Dock.Slot(h, s); NoAnim(h, true);
             if (!App.Dock.Horizontal) { N.PostMessage(h, 0x112, (IntPtr)0xF020, IntPtr.Zero); NoAnim(h, false); App.Tick(); return; }
-            Play(s, to, false, delegate { N.PostMessage(h, 0x112, (IntPtr)0xF020, IntPtr.Zero); }, delegate { NoAnim(h, false); App.Tick(); });
+            Play(s, to, false, delegate { N.PostMessage(h, 0x112, (IntPtr)0xF020, IntPtr.Zero); }, delegate { NoAnim(h, false); App.Tick(); App.Soon(); });
         }
         public static void Restore(IntPtr h)
         {

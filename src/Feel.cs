@@ -88,6 +88,6 @@ namespace AshikuOS
             var f = new Microsoft.Win32.OpenFileDialog { Title = "Choose ashikuOS-icons.zip from your Mac", Filter = "Icons from a Mac|*.zip;*.png" }; if (f.ShowDialog() != true) return;
             try { int n = Import(f.FileName); Refresh(); Dialogs.Ask("Icons imported", n + " icons were copied from your Mac.", "OK", delegate { }); } catch (Exception e) { Conf.Log(e); Dialogs.Ask("Import failed", "That file could not be read.", "OK", delegate { }); }
         }
-        public static void Refresh() { FileIcons.Reset(); foreach (var a in Apps.All.Concat(App.Dock.Items.Where(i => i.App != null && i.Min == IntPtr.Zero).Select(i => i.App)).Distinct()) { a.Icon = null; } foreach (var i in App.Dock.Items) if (i.App != null && i.Min == IntPtr.Zero) { Apps.Icon(i.App); App.Dock.Redraw(i.App); } App.Restyle(); }
+        public static void Refresh() { FileIcons.Reset(); foreach (var a in Apps.All.Concat(App.Dock.Items.Where(i => i.App != null && i.Min == IntPtr.Zero).Select(i => i.App)).Distinct()) { a.Icon = null; } foreach (var i in App.Dock.Items) if (i.App != null && i.Min == IntPtr.Zero) { Apps.Icon(i.App, true); App.Dock.Redraw(i.App); } App.Restyle(); }
     }
 }
