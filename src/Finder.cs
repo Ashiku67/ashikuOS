@@ -1,0 +1,182 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Markup;
+using System.Windows.Media;
+using System.Windows.Shapes;
+using System.Windows.Shell;
+using System.Windows.Threading;
+using P = System.IO.Path;
+
+namespace AshikuOS
+{
+    class Place { public string Name, Path; public int Glyph; }
+
+    class FinderWin
+    {
+        static string K(Environment.SpecialFolder f) { return Environment.GetFolderPath(f); }
+        static readonly string Home = K(Environment.SpecialFolder.UserProfile);
+        public static readonly Place[] Places = {
+            new Place { Name = "Applications", Glyph = 0xE71D }, new Place { Name = "Desktop", Path = K(Environment.SpecialFolder.DesktopDirectory), Glyph = 0xE7F4 }, new Place { Name = "Documents", Path = K(Environment.SpecialFolder.MyDocuments), Glyph = 0xE8A5 },
+            new Place { Name = "Downloads", Path = P.Combine(Home, "Downloads"), Glyph = 0xE896 }, new Place { Name = "Pictures", Path = K(Environment.SpecialFolder.MyPictures), Glyph = 0xE91B }, new Place { Name = "Music", Path = K(Environment.SpecialFolder.MyMusic), Glyph = 0xE8D6 }, new Place { Name = "Movies", Path = K(Environment.SpecialFolder.MyVideos), Glyph = 0xE714 }, new Place { Name = Environment.UserName, Path = Home, Glyph = 0xE80F } };
+        const string AppsAt = "app:"; public static readonly List<FinderWin> Open_ = new List<FinderWin>();
+        public static bool Mine(IntPtr h) { return Open_.Any(w => w.h == h); }
+        public static FinderWin Front { get { return Open_.FirstOrDefault(w => w.h == N.GetForegroundWindow()) ?? Open_.LastOrDefault(); } }
+        [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int a, ref int v, int n);
+
+        public readonly Window W; IntPtr h; readonly ListBox lb; readonly TextBlock title, status; readonly StackPanel side, crumbs; readonly TextBox find; readonly Border backB, fwdB, gridB, listB, colB; readonly Grid head; readonly Lights lights;
+        readonly List<string> hist = new List<string>(); int at = -1; List<FI> items = new List<FI>(); FileSystemWatcher fw; readonly DispatcherTimer soon; bool list = Conf.Get("finderlist", "0") == "1", cols = Conf.Get("finderlist", "0") == "2"; readonly ScrollViewer colView; readonly StackPanel colRow = new StackPanel { Orientation = Orientation.Horizontal }; ListBox act; string sort = "Name"; bool desc; int gen;
+        public string Dir { get { return at < 0 ? null : hist[at]; } }
+
+        public static bool Ready { get { return !App.Test; } }
+        public static void Open(string dir = null, string select = null) { try { var w = new FinderWin(dir ?? Home, select); w.W.Show(); w.W.Activate(); N.SetForegroundWindow(w.h); App.Tick(); } catch (Exception e) { Conf.Log(e); } }
+        public static void OpenApps() { Open(AppsAt); }
+
+        static Style ItemStyle() { return (Style)XamlReader.Parse("<Style xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' TargetType='ListBoxItem'><Setter Property='FocusVisualStyle' Value='{x:Null}' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'/><Setter Property='Padding' Value='0'/><Setter Property='HorizontalContentAlignment' Value='Stretch'/><Setter Property='Template'><Setter.Value><ControlTemplate TargetType='ListBoxItem'><Border Background='Transparent'><ContentPresenter/></Border></ControlTemplate></Setter.Value></Setter></Style>"); }
+        // Thin overlay-style scroll bars, like the ones on a trackpad Mac.
+        public static Style BarStyle() { return (Style)XamlReader.Parse("<Style xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' TargetType='ScrollBar'><Setter Property='Width' Value='11'/><Setter Property='MinWidth' Value='11'/><Setter Property='Background' Value='Transparent'/><Setter Property='Template'><Setter.Value><ControlTemplate TargetType='ScrollBar'><Grid Background='Transparent'><Track x:Name='PART_Track' IsDirectionReversed='True'><Track.Thumb><Thumb><Thumb.Template><ControlTemplate TargetType='Thumb'><Border CornerRadius='3.5' Width='7' Background='#80808088'/></ControlTemplate></Thumb.Template></Thumb></Track.Thumb></Track></Grid></ControlTemplate></Setter.Value></Setter></Style>"); }
+        static Style BarStyleH() { return (Style)XamlReader.Parse("<Style xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' TargetType='ScrollBar'><Setter Property='Height' Value='11'/><Setter Property='MinHeight' Value='11'/><Setter Property='Background' Value='Transparent'/><Setter Property='Template'><Setter.Value><ControlTemplate TargetType='ScrollBar'><Grid Background='Transparent'><Track x:Name='PART_Track'><Track.Thumb><Thumb><Thumb.Template><ControlTemplate TargetType='Thumb'><Border CornerRadius='3.5' Height='7' Background='#80808088'/></ControlTemplate></Thumb.Template></Thumb></Track.Thumb></Track></Grid></ControlTemplate></Setter.Value></Setter></Style>"); }
+
+        FinderWin(string dir, string select = null)
+        {
+            want = select;
+            W = new Window { Title = "Finder", Width = 1040, Height = 640, MinWidth = 560, MinHeight = 320, FontFamily = UI.Font, UseLayoutRounding = true, WindowStartupLocation = WindowStartupLocation.Manual, Background = Brushes.Transparent };
+            int n = Open_.Count % 6; W.Left = App.Test ? -9000 : (UI.PW - 1040) / 2 + n * 26; W.Top = (UI.PH - 720) / 2 + n * 26; W.Tag = new Point((UI.PW - 1040) / 2, (UI.PH - 720) / 2); W.Icon = (System.Windows.Media.Imaging.BitmapSource)(Apps.Finder.Icon ?? IconSet.For("Finder"));
+            WindowChrome.SetWindowChrome(W, new WindowChrome { CaptionHeight = 0, ResizeBorderThickness = new Thickness(6), GlassFrameThickness = new Thickness(-1), CornerRadius = new CornerRadius(0), UseAeroCaptionButtons = false });
+            h = new WindowInteropHelper(W).EnsureHandle(); var src = HwndSource.FromHwnd(h); src.CompositionTarget.BackgroundColor = Colors.Transparent; int v = UI.Dark ? 1 : 0; DwmSetWindowAttribute(h, 20, ref v, 4); v = 2; DwmSetWindowAttribute(h, 33, ref v, 4); v = 3; bool glass = DwmSetWindowAttribute(h, 38, ref v, 4) == 0 && !App.Test;
+            var root = new Grid(); root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(212) }); root.ColumnDefinitions.Add(new ColumnDefinition()); W.Content = root;
+            var sb = new Border { Background = UI.B(UI.Dark ? (glass ? "#A0242529" : "#FF2A2B30") : (glass ? "#A8EDEFF4" : "#FFE9ECF2")), BorderBrush = UI.Line, BorderThickness = new Thickness(0, 0, 1, 0) }; root.Children.Add(sb); var sg = new DockPanel(); sb.Child = sg;
+            var top = new Border { Height = 54, Background = Brushes.Transparent }; lights = new Lights { Target = () => h, Margin = new Thickness(15, 0, 0, 0) }; top.Child = lights; DockPanel.SetDock(top, System.Windows.Controls.Dock.Top); sg.Children.Add(top); Drag(top); side = new StackPanel { Margin = new Thickness(10, 0, 10, 10) }; sg.Children.Add(new ScrollViewer { Content = side, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden });
+            var main = new Grid { Background = UI.B(UI.Dark ? "#FF1E1F22" : "#FFFFFFFF") }; Grid.SetColumn(main, 1); root.Children.Add(main); foreach (double x in new[] { 54.0, 0, -1, 28 }) main.RowDefinitions.Add(new RowDefinition { Height = x < 0 ? new GridLength(1, GridUnitType.Star) : x == 0 ? GridLength.Auto : new GridLength(x) });
+            var bar = new Grid { Background = UI.B(UI.Dark ? "#FF27282C" : "#FFFFFFFF"), }; main.Children.Add(bar); var rule = new Border { BorderBrush = UI.Line, BorderThickness = new Thickness(0, 0, 0, 1), Opacity = .6, IsHitTestVisible = false }; main.Children.Add(rule); Panel.SetZIndex(rule, 5); Drag(bar); var l = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(12, 0, 0, 0) }; bar.Children.Add(l);
+            backB = Btn(0xE76B, () => Step(-1)); fwdB = Btn(0xE76C, () => Step(1)); l.Children.Add(backB); l.Children.Add(fwdB); title = UI.T("", 16, UI.Text, FontWeights.Bold); title.Margin = new Thickness(10, 0, 0, 0); title.MaxWidth = 300; l.Children.Add(title);
+            var r = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 0, 14, 0) }; bar.Children.Add(r); gridB = Btn(0xF0E2, () => View(0)); listB = Btn(0xE8FD, () => View(1)); colB = Btn(0xE89F, () => View(2)); var seg = new StackPanel { Orientation = Orientation.Horizontal }; foreach (var z in new[] { gridB, listB, colB }) { z.Height = 26; seg.Children.Add(z); } colB.Child = Columns(); r.Children.Add(new Border { CornerRadius = new CornerRadius(8), Background = UI.B(UI.Dark ? "#14FFFFFF" : "#0B000000"), Padding = new Thickness(1), Child = seg, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center });
+            r.Children.Add(Btn(0xE8CB, SortMenu)); r.Children.Add(Btn(0xE8F4, NewFolder)); r.Children.Add(Btn(0xE712, delegate { var sl = Sel(); Pop.Menu(sl.Count > 0 ? FileOps.Menu(sl, Rename) : Blank()).ShowAt(Cur().X - 20, Cur().Y + 18); }));
+            var fb = new Border { Width = 170, Height = 28, CornerRadius = new CornerRadius(7), Background = UI.B(UI.Dark ? "#18FFFFFF" : "#0F000000"), Margin = new Thickness(8, 0, 0, 0) }; var fg = new Grid(); var gl = UI.G(0xE721, 12, UI.Sub); gl.HorizontalAlignment = HorizontalAlignment.Left; gl.Margin = new Thickness(9, 0, 0, 0); fg.Children.Add(gl); var hint = UI.T("Search", 12.5, UI.Sub); hint.Margin = new Thickness(29, 0, 0, 0); hint.IsHitTestVisible = false; fg.Children.Add(hint);
+            find = new TextBox { Background = Brushes.Transparent, BorderThickness = new Thickness(0), Foreground = UI.Text, CaretBrush = UI.Text, FontSize = 12.5, Margin = new Thickness(26, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center }; fg.Children.Add(find); fb.Child = fg; r.Children.Add(fb); find.TextChanged += delegate { hint.Visibility = find.Text == "" ? Visibility.Visible : Visibility.Hidden; Draw(); };
+            head = new Grid { Height = 26, Visibility = Visibility.Collapsed }; Cols(head); int ci = 0; foreach (string c in new[] { "Name", "Date Modified", "Size", "Kind" }) { string q = c; var t = UI.T(c, 11.5, UI.Sub, FontWeights.Medium); t.Margin = new Thickness(ci == 0 ? 40 : 4, 0, 0, 0); var b = new Border { Background = Brushes.Transparent, Child = t }; UI.Click(b, delegate { if (sort == q) desc = !desc; else { sort = q; desc = false; } Draw(); }); Grid.SetColumn(b, ci++); head.Children.Add(b); } Grid.SetRow(head, 1); main.Children.Add(head);
+            lb = new ListBox { Background = Brushes.Transparent, BorderThickness = new Thickness(0), SelectionMode = SelectionMode.Extended, ItemContainerStyle = ItemStyle(), FocusVisualStyle = null, AllowDrop = true, Padding = new Thickness(0) }; lb.Resources.Add(typeof(System.Windows.Controls.Primitives.ScrollBar), BarStyle()); ScrollViewer.SetHorizontalScrollBarVisibility(lb, ScrollBarVisibility.Disabled); ScrollViewer.SetCanContentScroll(lb, false); Feel.Glide(lb); Grid.SetRow(lb, 2); main.Children.Add(lb);
+            var foot = new Grid { Background = UI.B(UI.Dark ? "#FF27282C" : "#FFFAFAFB") }; Grid.SetRow(foot, 3); main.Children.Add(foot); crumbs = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(14, 0, 0, 0), ClipToBounds = true }; foot.Children.Add(crumbs); status = UI.T("", 11.5, UI.Sub); status.HorizontalAlignment = HorizontalAlignment.Right; status.Margin = new Thickness(0, 0, 14, 0); foot.Children.Add(status);
+            lb.SelectionChanged += delegate(object s, SelectionChangedEventArgs e) { foreach (ListBoxItem i in e.RemovedItems) Mark(i, false); foreach (ListBoxItem i in e.AddedItems) Mark(i, true); Status(); };
+            Wire(lb, () => Dir); act = lb; colView = new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, Content = colRow, Visibility = Visibility.Collapsed }; Grid.SetRow(colView, 2); colView.Resources.Add(typeof(System.Windows.Controls.Primitives.ScrollBar), BarStyleH()); main.Children.Add(colView);
+            W.PreviewKeyDown += Keys; W.PreviewMouseDown += delegate(object s, MouseButtonEventArgs e) { if (e.ChangedButton == MouseButton.XButton1) Step(-1); else if (e.ChangedButton == MouseButton.XButton2) Step(1); };
+            W.Activated += delegate { lights.State(true, true, true); }; W.Deactivated += delegate { lights.State(false, true, true); }; W.StateChanged += delegate { root.Margin = new Thickness(W.WindowState == WindowState.Maximized ? 7 : 0); };
+            soon = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) }; soon.Tick += delegate { soon.Stop(); Read(); }; W.Closed += delegate { gen++; Open_.Remove(this); if (fw != null) fw.Dispose(); soon.Stop(); }; Open_.Add(this); Go(dir);
+        }
+        void Wire(ListBox lb, Func<string> dirOf)
+        {
+            lb.MouseDoubleClick += delegate(object s, MouseButtonEventArgs e) { if (e.ChangedButton == MouseButton.Left && Under(e.OriginalSource) != null) OpenSel(); }; Point down = new Point(); bool armed = false;
+            lb.PreviewMouseDown += delegate { act = lb; }; lb.PreviewMouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e) { down = e.GetPosition(lb); armed = Under(e.OriginalSource) != null; if (!armed && !(e.OriginalSource is TextBox) && down.X < lb.ActualWidth - 14) { lb.UnselectAll(); lb.Focus(); } };
+            lb.PreviewMouseMove += delegate(object s, MouseEventArgs e) { if (!armed || e.LeftButton != MouseButtonState.Pressed || (e.GetPosition(lb) - down).Length < 8) return; var ps = Sel().Where(x => x.Path != null).Select(x => x.Path).ToArray(); armed = false; if (ps.Length > 0) DragDrop.DoDragDrop(lb, new DataObject(DataFormats.FileDrop, ps), DragDropEffects.Copy | DragDropEffects.Move); };
+            lb.Drop += delegate(object s, DragEventArgs e) { var i = Under(e.OriginalSource); var f = i == null ? null : (FI)i.Tag; string to = f != null && f.Dir ? f.Path : dirOf() == AppsAt ? null : dirOf(); FileOps.Drop(e, to); };
+            lb.PreviewMouseRightButtonDown += delegate(object s, MouseButtonEventArgs e) { var i = Under(e.OriginalSource); if (i == null) lb.UnselectAll(); else if (!i.IsSelected) { lb.UnselectAll(); i.IsSelected = true; } e.Handled = true; };
+            lb.PreviewMouseRightButtonUp += delegate(object s, MouseButtonEventArgs e) { e.Handled = true; var sel = Sel(); Pop.Menu(sel.Count > 0 ? FileOps.Menu(sel, Rename) : Blank()).ShowAt(Cur().X, Cur().Y); };
+        }
+        static Point Cur() { POINT p; N.GetCursorPos(out p); return new Point(p.X / App.S, p.Y / App.S); }
+        static void Cols(Grid g) { foreach (double w in new[] { -1.0, 160, 80, 110 }) g.ColumnDefinitions.Add(new ColumnDefinition { Width = w < 0 ? new GridLength(1, GridUnitType.Star) : new GridLength(w) }); g.Margin = new Thickness(8, 0, 14, 0); }
+        void Drag(FrameworkElement e) { e.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs m) { if (m.ClickCount == 2) W.WindowState = W.WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized; else try { W.DragMove(); } catch { } }; }
+        public static Border Btn(int g, Action a) { var b = new Border { Width = 32, Height = 28, CornerRadius = new CornerRadius(6), Background = Brushes.Transparent, Child = UI.G(g, 14, UI.Text), Margin = new Thickness(1, 0, 1, 0) }; b.MouseEnter += delegate { if (b.Tag == null) b.Background = UI.B(UI.Dark ? "#18FFFFFF" : "#10000000"); }; b.MouseLeave += delegate { if (b.Tag == null) b.Background = Brushes.Transparent; }; b.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e) { e.Handled = true; a(); }; return b; }
+        ListBoxItem Under(object o) { var d = o as DependencyObject; while (d != null && !(d is ListBoxItem)) d = d is Visual ? VisualTreeHelper.GetParent(d) : null; return d as ListBoxItem; }
+        List<FI> Sel() { return (cols ? act : lb).SelectedItems.Cast<ListBoxItem>().Select(i => (FI)i.Tag).ToList(); }
+        void Rename(FI f) { if (cols) View(0); foreach (ListBoxItem i in lb.Items) if (i.Tag == f || ((FI)i.Tag).Path == f.Path) { var t = i.Content as Tile; if (t != null) t.Rename(); else { View(0); W.Dispatcher.BeginInvoke(DispatcherPriority.Background, (Action)delegate { foreach (ListBoxItem j in lb.Items) if (((FI)j.Tag).Path == f.Path) ((Tile)j.Content).Rename(); }); } return; } }
+        List<MItem> Blank() { var m = new List<MItem>(); if (Dir != AppsAt) { m.Add(new MItem("New Folder", "Ctrl+Shift+N", NewFolder)); m.Add(new MItem("Paste", "Ctrl+V", delegate { FileOps.Paste(Dir); })); if (Dialogs.Refresh) m.Add(new MItem("Refresh", "F5", Read)); m.Add(MItem.S); m.Add(new MItem("Get Info", "", delegate { FileOps.Props(Dir); })); m.Add(new MItem("Open in Terminal", "", delegate { try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("wt.exe", "-d \"" + Dir.TrimEnd('\\') + "\\.\"") { UseShellExecute = true }); } catch (Exception e) { Conf.Log(e); } })); m.Add(new MItem("Show in File Explorer", "", delegate { Adopt.Explorer("\"" + Dir + "\""); })); m.Add(MItem.S); } m.Add(new MItem("as Icons", "Ctrl+1", delegate { View(0); }) { Check = !list && !cols }); m.Add(new MItem("as List", "Ctrl+2", delegate { View(1); }) { Check = list }); m.Add(new MItem("as Columns", "Ctrl+3", delegate { View(2); }) { Check = cols }); m.Add(new MItem("Show Hidden Folders", "", delegate { Conf.Set("hidden", Conf.Get("hidden", "0") == "1" ? "0" : "1"); Read(); }) { Check = Conf.Get("hidden", "0") == "1" }); return m; }
+        void NewFolder() { if (Dir == AppsAt) return; string p = FileOps.NewFolder(Dir); if (p == null) return; Read(); foreach (ListBoxItem i in lb.Items) if (((FI)i.Tag).Path == p) { i.IsSelected = true; i.BringIntoView(); Rename((FI)i.Tag); break; } }
+        void OpenSel() { var s = Sel(); if (s.Count == 1 && s[0].Dir) { if (!cols) Go(s[0].Path); } else foreach (var f in s) f.Open(); }
+        void Keys(object o, KeyEventArgs e)
+        {
+            bool c = (Keyboard.Modifiers & ModifierKeys.Control) != 0, sh = (Keyboard.Modifiers & ModifierKeys.Shift) != 0, typing = Keyboard.FocusedElement is TextBox; e.Handled = true; var k = e.Key == Key.System ? e.SystemKey : e.Key; bool alt = (Keyboard.Modifiers & ModifierKeys.Alt) != 0;
+            if (c && k == Key.F) { find.Focus(); return; } if (c && (k == Key.D1 || k == Key.D2 || k == Key.D3)) { View(k - Key.D1); return; } if (c && k == Key.W) { W.Close(); return; } if (c && k == Key.N) { if (sh) NewFolder(); else Open(Dir); return; }
+            if (typing) { if (k == Key.Escape && Keyboard.FocusedElement == find) { find.Text = ""; lb.Focus(); } else e.Handled = false; return; }
+            var ps = Sel().Where(x => x.Path != null).Select(x => x.Path).ToList();
+            if (k == Key.Enter) OpenSel(); else if (k == Key.Space && Sel().Count > 0) QuickLook.Show(Sel()[0]); else if (k == Key.Back || (alt && k == Key.Left)) Step(-1); else if (alt && k == Key.Right) Step(1); else if (alt && k == Key.Up) Up(); else if (k == Key.Delete && ps.Count > 0) FileOps.Trash(ps); else if (k == Key.F2 && Sel().Count == 1) Rename(Sel()[0]); else if (k == Key.F5) Read(); else if (c && k == Key.C && ps.Count > 0) FileOps.Clip(ps, false); else if (c && k == Key.X && ps.Count > 0) FileOps.Clip(ps, true); else if (c && k == Key.V && Dir != AppsAt) FileOps.Paste(Dir); else e.Handled = false;
+        }
+        void Up() { if (Dir == AppsAt) return; var d = Directory.GetParent(Dir.TrimEnd('\\')); if (d != null) Go(d.FullName); }
+        void Step(int d) { if (at + d < 0 || at + d >= hist.Count) return; at += d; Load(); }
+        public void Go(string d) { if (at + 1 < hist.Count) hist.RemoveRange(at + 1, hist.Count - at - 1); hist.Add(d); at++; Load(); }
+        public static void GoFront(string d) { var w = Front; if (w == null || N.GetForegroundWindow() != w.h) Open(d); else w.Go(d); }
+        void View(int v) { list = v == 1; cols = v == 2; Conf.Set("finderlist", v.ToString()); Draw(); }
+        static UIElement Columns() { var c = new Canvas { Width = 15, Height = 13 }; for (int i = 0; i < 3; i++) { var x = new Rectangle { Width = i == 0 ? 15 : 1.2, Height = 13, RadiusX = i == 0 ? 2.5 : 0, RadiusY = i == 0 ? 2.5 : 0, Stroke = i == 0 ? UI.Text : null, StrokeThickness = 1.2, Fill = i == 0 ? null : UI.Text }; Canvas.SetLeft(x, i == 0 ? 0 : i * 4.7); c.Children.Add(x); } return c; }
+        void SortMenu() { Pop.Menu(new[] { "Name", "Date Modified", "Size", "Kind" }.Select(n => new MItem(n, "", delegate { if (sort == n) desc = !desc; else { sort = n; desc = false; } Draw(); }) { Check = sort == n })).ShowAt(Cur().X - 20, Cur().Y + 18); }
+
+        // Column view: every folder you click opens the next column; a file shows its preview.
+        void DrawCols(List<FI> first) { colRow.Children.Clear(); act = null; Column(Dir, first); act = (ListBox)((Border)colRow.Children[0]).Child; }
+        void Column(string dir, List<FI> fs)
+        {
+            var l = new ListBox { Background = Brushes.Transparent, BorderThickness = new Thickness(0), SelectionMode = SelectionMode.Extended, ItemContainerStyle = ItemStyle(), FocusVisualStyle = null, AllowDrop = true, Padding = new Thickness(6, 6, 0, 6) }; l.Resources.Add(typeof(System.Windows.Controls.Primitives.ScrollBar), BarStyle()); ScrollViewer.SetHorizontalScrollBarVisibility(l, ScrollBarVisibility.Disabled); Feel.Glide(l); ScrollViewer.SetCanContentScroll(l, false); var box = new Border { Width = 236, BorderBrush = UI.Line, BorderThickness = new Thickness(0, 0, 1, 0), Child = l, Tag = dir };
+            foreach (var f in fs.Take(1500)) { var g = new Grid { Height = 26 }; g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(30) }); g.ColumnDefinitions.Add(new ColumnDefinition()); g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(18) }); var im = new Image { Width = 18, Height = 18 }; RenderOptions.SetBitmapScalingMode(im, BitmapScalingMode.HighQuality); FileIcons.Set(f, im, 64); g.Children.Add(im); var t = UI.T(f.Shown, 13, UI.Text); Grid.SetColumn(t, 1); g.Children.Add(t); if (f.Dir) { var a = UI.G(0xE76C, 9, UI.Sub); Grid.SetColumn(a, 2); g.Children.Add(a); } l.Items.Add(new ListBoxItem { Tag = f, Content = new Border { CornerRadius = new CornerRadius(6), Background = Brushes.Transparent, Child = g } }); }
+            Wire(l, () => dir); l.SelectionChanged += delegate(object s, SelectionChangedEventArgs e)
+            {
+                act = l; foreach (ListBoxItem i in e.RemovedItems) Row(i, false); foreach (ListBoxItem i in e.AddedItems) Row(i, true); int k = colRow.Children.IndexOf(box); while (colRow.Children.Count > k + 1) colRow.Children.RemoveAt(k + 1);
+                if (l.SelectedItems.Count == 1) { var f = (FI)((ListBoxItem)l.SelectedItem).Tag; if (f.Dir) { List<FI> n; try { n = FI.In(f.Path).Where(z => Conf.Get("hidden", "0") == "1" || !z.Name.StartsWith(".")).OrderBy(z => z.Dir ? 0 : 1).ThenBy(z => z.Shown, new Natural()).ToList(); } catch { n = new List<FI>(); } Column(f.Path, n); } else colRow.Children.Add(Preview(f)); colView.UpdateLayout(); colView.ScrollToRightEnd(); } Status();
+            }; colRow.Children.Add(box);
+        }
+        static void Row(ListBoxItem i, bool on) { var b = (Border)i.Content; b.Background = on ? UI.Blue : Brushes.Transparent; var g = (Grid)b.Child; for (int c = 1; c < g.Children.Count; c++) ((TextBlock)g.Children[c]).Foreground = on ? Brushes.White : c == 1 ? UI.Text : UI.Sub; }
+        static FrameworkElement Preview(FI f)
+        {
+            var v = new StackPanel { Width = 270, Margin = new Thickness(20, 26, 20, 0) }; var im = new Image { Width = 190, Height = 190 }; RenderOptions.SetBitmapScalingMode(im, BitmapScalingMode.HighQuality); FileIcons.Set(f, im, 256); v.Children.Add(im); var n = UI.T(f.Shown, 15, UI.Text, FontWeights.SemiBold); n.TextWrapping = TextWrapping.Wrap; n.Margin = new Thickness(0, 16, 0, 2); v.Children.Add(n); v.Children.Add(UI.T(f.Kind + (f.App == null ? " – " + f.SizeText : ""), 12.5, UI.Sub));
+            if (f.App == null) { var h = UI.T("Information", 12.5, UI.Text, FontWeights.SemiBold); h.Margin = new Thickness(0, 16, 0, 5); v.Children.Add(h); var g = new Grid(); g.Children.Add(UI.T("Modified", 12.5, UI.Sub)); var d = UI.T(f.Mod.ToString("d MMM yyyy, h:mm tt", System.Globalization.CultureInfo.InvariantCulture), 12.5, UI.Text); d.HorizontalAlignment = HorizontalAlignment.Right; g.Children.Add(d); v.Children.Add(g); } return v;
+        }
+        public static void DemoCols(string dir, out Window w) { var f = new FinderWin(dir); f.list = false; f.cols = true; f.W.Show(); f.Draw(); foreach (string n in new[] { "Web", "Wallpaper", null, null }) { var it = f.act.Items.Cast<ListBoxItem>().FirstOrDefault(i => n == null || ((FI)i.Tag).Name == n); if (it == null) break; it.IsSelected = true; var last = (f.colRow.Children[f.colRow.Children.Count - 1] as Border); if (last == null) break; f.act = (ListBox)last.Child; } w = f.W; }
+
+        void Load()
+        {
+            string d = Dir; var pl = Places.FirstOrDefault(p => p.Path != null && string.Equals(p.Path, d, StringComparison.OrdinalIgnoreCase)); title.Text = d == AppsAt ? "Applications" : pl != null ? pl.Name : d.Length <= 3 ? Vol(d) : P.GetFileName(d.TrimEnd('\\')); W.Title = title.Text; backB.Opacity = at > 0 ? 1 : .3; fwdB.Opacity = at < hist.Count - 1 ? 1 : .3;
+            find.Text = ""; if (fw != null) { fw.Dispose(); fw = null; } if (d != AppsAt) try { fw = new FileSystemWatcher(d); FileSystemEventHandler ch = delegate { W.Dispatcher.BeginInvoke((Action)delegate { soon.Stop(); soon.Start(); }); }; fw.Created += ch; fw.Deleted += ch; fw.Renamed += (s, e) => ch(s, e); fw.EnableRaisingEvents = true; } catch { }
+            Side(); Crumbs(); Read(); lb.Focus();
+        }
+        static string Vol(string d) { try { string n = new DriveInfo(d).VolumeLabel; return (n == "" ? "Local Disk" : n) + " (" + d.TrimEnd('\\') + ")"; } catch { return d; } }
+        void Read()
+        {
+            string d = Dir; var keep = new HashSet<string>(Sel().Select(x => x.Path ?? x.Name)); try { items = d == AppsAt ? Apps.All.Select(a => new FI { Name = a.Name, App = a, Mod = DateTime.MinValue }).ToList() : FI.In(d).Where(f => Conf.Get("hidden", "0") == "1" || !f.Name.StartsWith(".")).ToList(); } catch (UnauthorizedAccessException) { items = new List<FI>(); status.Text = "You don't have permission to open this folder"; } catch (Exception) { items = new List<FI>(); }
+            Draw(); foreach (ListBoxItem i in lb.Items) { var f = (FI)i.Tag; if (keep.Contains(f.Path ?? f.Name)) i.IsSelected = true; }
+        }
+        [DllImport("shlwapi.dll", CharSet = CharSet.Unicode)] static extern int StrCmpLogicalW(string a, string b);
+        public class Natural : IComparer<string> { public int Compare(string a, string b) { return StrCmpLogicalW(a, b); } }
+
+        void Draw()
+        {
+            int my = ++gen; lb.Items.Clear(); head.Visibility = list ? Visibility.Visible : Visibility.Collapsed; colView.Visibility = cols ? Visibility.Visible : Visibility.Collapsed; lb.Visibility = cols ? Visibility.Collapsed : Visibility.Visible; foreach (var p in new[] { Tuple.Create(gridB, !list && !cols), Tuple.Create(listB, list), Tuple.Create(colB, cols) }) { p.Item1.Tag = p.Item2 ? "on" : null; p.Item1.Background = p.Item2 ? UI.B(UI.Dark ? "#38FFFFFF" : "#FFFFFFFF") : Brushes.Transparent; }
+            string q = find.Text.Trim(); IEnumerable<FI> z = items.Where(f => q == "" || f.Name.IndexOf(q, StringComparison.CurrentCultureIgnoreCase) >= 0); var nat = new Natural();
+            var o = sort == "Size" ? z.OrderBy(f => f.Dir ? -1 : f.Size) : sort == "Kind" ? z.OrderBy(f => f.Kind).ThenBy(f => f.Name, nat) : sort == "Date Modified" ? z.OrderByDescending(f => f.Mod) : z.OrderBy(f => f.Dir ? 0 : 1).ThenBy(f => f.Shown, nat); var all = o.ToList(); if (desc) all.Reverse(); shownCount = all.Count; if (cols) { DrawCols(all); Status(); return; }
+            lb.ItemsPanel = (ItemsPanelTemplate)XamlReader.Parse("<ItemsPanelTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>" + (list ? "<StackPanel Margin='8,2,14,10'/>" : "<WrapPanel Margin='16,14,10,14'/>") + "</ItemsPanelTemplate>");
+            int k = 0; Action more = null; more = delegate { if (my != gen) return; for (int e = Math.Min(all.Count, k + 80); k < e; k++) { var li = Item(all[k], k); lb.Items.Add(li); if (want != null && string.Equals(all[k].Path, want, StringComparison.OrdinalIgnoreCase)) { want = null; li.IsSelected = true; W.Dispatcher.BeginInvoke(DispatcherPriority.Background, (Action)li.BringIntoView); } } if (k < all.Count) W.Dispatcher.BeginInvoke(DispatcherPriority.Background, more); }; more(); shownCount = all.Count; Status();
+        }
+        int shownCount; string want;
+        ListBoxItem Item(FI f, int n)
+        {
+            var i = new ListBoxItem { Tag = f }; if (!list) { i.Content = new Tile(f, 78, false); i.Margin = new Thickness(5, 4, 5, 12); i.VerticalAlignment = VerticalAlignment.Top; return i; }
+            var g = new Grid { Height = 26 }; Cols(g); g.Margin = new Thickness(0); var im = new Image { Width = 18, Height = 18 }; RenderOptions.SetBitmapScalingMode(im, BitmapScalingMode.HighQuality); FileIcons.Set(f, im, 48); var nm = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(12, 0, 0, 0) }; nm.Children.Add(im); var t = UI.T(f.Shown, 12.5, UI.Text); t.Margin = new Thickness(8, 0, 8, 0); nm.Children.Add(t); g.Children.Add(nm); int c = 1;
+            foreach (string s in new[] { f.Mod == DateTime.MinValue ? "--" : f.Mod.Date == DateTime.Today ? "Today at " + f.Mod.ToString("h:mm tt", System.Globalization.CultureInfo.InvariantCulture) : f.Mod.ToString("d MMM yyyy, h:mm tt", System.Globalization.CultureInfo.InvariantCulture), f.SizeText, f.Kind }) { var x = UI.T(s, 12, UI.Sub); x.Margin = new Thickness(4, 0, 0, 0); Grid.SetColumn(x, c++); g.Children.Add(x); }
+            i.Content = new Border { CornerRadius = new CornerRadius(6), Background = Stripe(n), Child = g, Tag = n }; return i;
+        }
+        static Brush Stripe(int n) { return n % 2 == 1 ? UI.B(UI.Dark ? "#0AFFFFFF" : "#08000000") : Brushes.Transparent; }
+        void Mark(ListBoxItem i, bool on)
+        {
+            var t = i.Content as Tile; if (t != null) { t.Select(on); return; } var b = (Border)i.Content; b.Background = on ? UI.Blue : Stripe((int)b.Tag); var g = (Grid)b.Child; ((TextBlock)((StackPanel)g.Children[0]).Children[1]).Foreground = on ? Brushes.White : UI.Text; for (int c = 1; c < 4; c++) ((TextBlock)g.Children[c]).Foreground = on ? Brushes.White : UI.Sub;
+        }
+        void Status() { int sn = Sel().Count; string s = sn > 0 ? sn + " of " + shownCount + " selected" : shownCount + (shownCount == 1 ? " item" : " items"); if (Dir != null && Dir != AppsAt) try { s += ", " + new FI { Size = new DriveInfo(P.GetPathRoot(Dir)).AvailableFreeSpace }.SizeText + " available"; } catch { } status.Text = s; }
+        void Crumbs()
+        {
+            crumbs.Children.Clear(); if (Dir == AppsAt) { crumbs.Children.Add(UI.T("Applications", 11.5, UI.Sub)); return; } var parts = new List<string>(); for (var d = new DirectoryInfo(Dir); d != null; d = d.Parent) parts.Insert(0, d.FullName); int skip = Math.Max(0, parts.Count - 4);
+            foreach (string p in parts.Skip(skip)) { string q = p; if (crumbs.Children.Count > 0) { var a = UI.G(0xE76C, 8, UI.Sub); a.Margin = new Thickness(6, 1, 6, 0); crumbs.Children.Add(a); } var s = new StackPanel { Orientation = Orientation.Horizontal, Background = Brushes.Transparent }; var im = new Image { Width = 15, Height = 15, Source = FileIcons.Folder(), Margin = new Thickness(0, 0, 4, 0) }; RenderOptions.SetBitmapScalingMode(im, BitmapScalingMode.HighQuality); s.Children.Add(im); var t = UI.T(p.Length <= 3 ? Vol(p) : P.GetFileName(p), 11.5, UI.Sub); t.MaxWidth = 130; s.Children.Add(t); UI.Click(s, delegate { if (q != Dir) Go(q); }); crumbs.Children.Add(s); }
+        }
+        void Side()
+        {
+            side.Children.Clear(); Action<string> hd = s => { var t = UI.T(s, 11, UI.Sub, FontWeights.SemiBold); t.Margin = new Thickness(8, side.Children.Count == 0 ? 2 : 14, 0, 4); side.Children.Add(t); };
+            Action<string, int, string> row = (name, g, path) =>
+            {
+                bool on = string.Equals(Dir, path, StringComparison.OrdinalIgnoreCase); var s = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(8, 0, 4, 0) }; s.Children.Add(new Border { Width = 22, Child = UI.G(g, 16, UI.Blue) }); var t = UI.T(name, 13.5, UI.Text); t.Margin = new Thickness(8, 0, 0, 0); t.MaxWidth = 134; s.Children.Add(t);
+                var b = new Border { Height = 30, CornerRadius = new CornerRadius(7), Background = on ? UI.B(UI.Dark ? "#28FFFFFF" : "#18000000") : Brushes.Transparent, Child = s, AllowDrop = path != AppsAt }; b.Drop += delegate(object o, DragEventArgs e) { FileOps.Drop(e, path); }; UI.Click(b, delegate { if (!on) Go(path); }); side.Children.Add(b);
+            };
+            hd("Favourites"); Pins.Refresh(delegate { foreach (var f in Open_) f.Side(); }); foreach (var p in Places.Take(4).Concat(Pins.Extra()).Concat(Places.Skip(4))) if (p.Path == null || Directory.Exists(p.Path)) row(p.Name, p.Glyph, p.Path ?? AppsAt); hd("Locations"); foreach (var d in DriveInfo.GetDrives()) try { if (d.IsReady) row(Vol(d.Name), d.DriveType == DriveType.Removable ? 0xE88E : d.DriveType == DriveType.Network ? 0xE968 : 0xEDA2, d.Name); } catch { }
+        }
+        public static void Demo(string dir, bool asList, out Window w) { var f = new FinderWin(dir); f.list = asList; f.cols = false; f.W.Show(); f.Draw(); if (f.lb.Items.Count > 1) ((ListBoxItem)f.lb.Items[1]).IsSelected = true; w = f.W; }
+        public static void CloseAll() { foreach (var f in Open_.ToList()) f.W.Close(); }
+    }
+}

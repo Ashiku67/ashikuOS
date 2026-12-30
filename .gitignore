@@ -1,0 +1,6 @@
+# Built programs and packages
+*.exe
+dist/
+# Personal settings, pinned folders and caches; only the font is shared
+data/*
+!data/fonts/
