@@ -54,10 +54,10 @@ namespace AshikuOS
         readonly Pop pop; readonly TextBox tb; readonly StackPanel list; List<Row> rows = new List<Row>(); int sel, seq; public Window W { get { return pop.W; } }
         public Spot()
         {
-            var root = new StackPanel { Width = 640 }; var top = new Grid { Height = 58 }; var g = UI.G(0xE721, 21, UI.Sub); g.HorizontalAlignment = HorizontalAlignment.Left; g.Margin = new Thickness(19, 0, 0, 0); top.Children.Add(g);
-            var hint = UI.T("Spotlight Search", 23, UI.Sub); hint.Margin = new Thickness(56, 0, 0, 2); hint.Opacity = .65; hint.IsHitTestVisible = false; top.Children.Add(hint);
-            tb = new TextBox { FontSize = 23, FontFamily = UI.Font, Background = Brushes.Transparent, BorderThickness = new Thickness(0), Foreground = UI.Text, CaretBrush = UI.Blue, Margin = new Thickness(54, 0, 16, 2), VerticalAlignment = VerticalAlignment.Center, FocusVisualStyle = null }; top.Children.Add(tb);
-            list = new StackPanel { Margin = new Thickness(8, 0, 8, 0) }; root.Children.Add(top); root.Children.Add(list); pop = new Pop(root, 18, true) { GlassH = 640 };
+            var root = new StackPanel { Width = 680 }; var top = new Grid { Height = 64 }; var g = UI.G(0xE721, 21, UI.Sub); g.HorizontalAlignment = HorizontalAlignment.Left; g.Margin = new Thickness(22, 0, 0, 0); top.Children.Add(g);
+            var hint = UI.T("Spotlight Search", 24, UI.Sub); hint.Margin = new Thickness(60, 0, 0, 2); hint.Opacity = .65; hint.IsHitTestVisible = false; top.Children.Add(hint);
+            tb = new TextBox { FontSize = 24, FontFamily = UI.Big, Background = Brushes.Transparent, BorderThickness = new Thickness(0), Foreground = UI.Text, CaretBrush = UI.Blue, Margin = new Thickness(58, 0, 16, 2), VerticalAlignment = VerticalAlignment.Center, FocusVisualStyle = null }; top.Children.Add(tb);
+            list = new StackPanel { Margin = new Thickness(8, 0, 8, 0) }; root.Children.Add(top); root.Children.Add(list); pop = new Pop(root, 24, true) { GlassH = 740 };
             tb.TextChanged += delegate { hint.Visibility = tb.Text == "" ? Visibility.Visible : Visibility.Hidden; Query(); };
             tb.PreviewKeyDown += delegate(object s, KeyEventArgs e)
             {
@@ -78,13 +78,13 @@ namespace AshikuOS
         }
         void Draw(List<Row> r)
         {
-            rows = r; list.Children.Clear(); list.Margin = new Thickness(8, 0, 8, r.Count > 0 ? 8 : 0);
+            rows = r; list.Children.Clear(); list.Margin = new Thickness(10, 0, 10, r.Count > 0 ? 10 : 0);
             for (int i = 0; i < r.Count; i++)
             {
-                var x = r[i]; int k = i; var g = new Grid { Margin = new Thickness(9, 0, 9, 0) }; g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(42) }); g.ColumnDefinitions.Add(new ColumnDefinition());
-                if (x.Icon != null) { var im = new Image { Source = x.Icon, Width = 30, Height = 30, HorizontalAlignment = HorizontalAlignment.Left }; RenderOptions.SetBitmapScalingMode(im, BitmapScalingMode.HighQuality); g.Children.Add(im); } else { var gl = UI.G(x.Glyph, 20, UI.Sub); gl.HorizontalAlignment = HorizontalAlignment.Left; gl.Margin = new Thickness(5, 0, 0, 0); g.Children.Add(gl); }
+                var x = r[i]; int k = i; var g = new Grid { Margin = new Thickness(9, 0, 9, 0) }; g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(50) }); g.ColumnDefinitions.Add(new ColumnDefinition());
+                if (x.Icon != null) { var im = new Image { Source = x.Icon, Width = 36, Height = 36, HorizontalAlignment = HorizontalAlignment.Left }; RenderOptions.SetBitmapScalingMode(im, BitmapScalingMode.HighQuality); g.Children.Add(im); } else { var gl = UI.G(x.Glyph, 20, UI.Sub); gl.HorizontalAlignment = HorizontalAlignment.Left; gl.Margin = new Thickness(8, 0, 0, 0); g.Children.Add(gl); }
                 var v = new StackPanel { VerticalAlignment = VerticalAlignment.Center }; v.Children.Add(UI.T(x.Title, 14, UI.Text, FontWeights.Medium)); v.Children.Add(UI.T(x.Sub, 11, UI.Sub)); Grid.SetColumn(v, 1); g.Children.Add(v);
-                x.El = new Border { Height = 46, CornerRadius = new CornerRadius(9), Background = Brushes.Transparent, Child = g }; x.El.MouseMove += delegate { if (sel != k) Sel(k); }; UI.Click(x.El, delegate { pop.Close(); x.Do(); }); list.Children.Add(x.El);
+                x.El = new Border { Height = 54, CornerRadius = new CornerRadius(14), Background = Brushes.Transparent, Child = g }; x.El.MouseMove += delegate { if (sel != k) Sel(k); }; UI.Click(x.El, delegate { pop.Close(); x.Do(); }); list.Children.Add(x.El);
             }
             Sel(0);
         }

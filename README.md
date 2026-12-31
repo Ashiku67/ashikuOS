@@ -2,6 +2,8 @@
 
 Free and open source. A macOS-style desktop for Windows 10 and 11: menu bar, Dock, Finder, Preview, Launchpad, Spotlight, Control Center, Mission Control, System Settings and widgets. One small program, nothing else to install.
 
+**No account, no ads, no tracking. It collects no data and sends nothing anywhere.** [More on privacy](#privacy-and-safety)
+
 ![Desktop](docs/desktop.png)
 
 | Wallpapers, widgets | Preview, text settings |
@@ -10,6 +12,38 @@ Free and open source. A macOS-style desktop for Windows 10 and 11: menu bar, Doc
 | ![Widgets](docs/widgets.png) | ![Text](docs/text.png) |
 
 ![Moving wallpapers](docs/wallpapers.jpg)
+
+## What you get
+
+- **Every app looks at home.** Red, yellow and green buttons on the left, by one rule for all apps: browsers, Adobe, Slack, dialogs, and older tools that draw their own window. It does not go by a list of names, so apps you install later follow it too.
+- **A real Dock.** Magnification, running dots, recent apps, drag to reorder, hide by itself, on the left, bottom or right.
+- **Finder instead of Explorer.** Icons, list and columns, Quick Look with the space bar, favourites from Quick access.
+- **Find anything fast.** Alt+Space opens Spotlight: apps, files, sums and web search.
+- **All windows at a glance.** Mission Control, a Mac-style Alt+Tab, and a genie effect when you minimise.
+- **A desktop that moves.** 14 animated wallpapers and 7 widgets.
+- **Text you can read.** Eight fonts, with size, thickness and spacing to your taste.
+- **Two screens or more.** A menu bar on each one. It stays out of the way of a full-screen film, also while you work on the other screen.
+- **Light on the computer.** Animations stop when a window covers them, and Light mode suits slower machines.
+- **Easy to undo.** Your files and programs stay where they are. Quit, and the Windows taskbar, wallpaper and pointer are back.
+
+## What it does not do
+
+- It changes how Windows looks, not what Windows is. It does not run Mac apps, and games and programs work as before.
+- The menus in the menu bar are the same for every app. They are not the app's own menus.
+- Buttons and menus inside an app stay the way its maker drew them.
+- Windows does not let it touch programs that run as administrator, so those keep their Windows title bar.
+- The password box on the sign-in screen belongs to Windows and stays as it is.
+- With two screens at different scales (say 100% and 150%), the buttons may be off in size or place.
+- It does not update itself. New versions are on the [releases page](https://github.com/Ashiku67/ashikuOS/releases/latest).
+
+## Privacy and safety
+
+- **Nothing is collected and nothing is sent.** There is no code in ashikuOS that uploads or downloads anything: no analytics, no crash reports, no update check.
+- **Your settings stay with you**, in the `data` folder next to the program, together with your note, your picture and an error log. Delete the folder and they are gone.
+- **The internet is used only when you ask for it.** "Search the web" in Spotlight opens Google in your browser, and the links in About open their page.
+- **What it looks at, and why.** It listens for Alt+Tab and Win+Tab to show its own switcher; other keys pass by and are never stored. It looks at the title row of windows to place the buttons, and takes a picture of a window or the screen for effects such as glass and genie. Those stay in memory and are never saved.
+- **No administrator rights** to install or use. One optional switch, "Clean page, like a Mac" for the sign-in screen, asks for them once, because it counts for everyone on the computer.
+- **Check it yourself.** All the code is here, and you can build the program on your own computer with one command.
 
 ## Install
 
@@ -20,7 +54,7 @@ Prefer no installer? The zip on the same page holds the same program: unpack it 
 
 The program is not signed, so Windows may show "Windows protected your PC". Choose **More info > Run anyway**, or build it yourself as described below.
 
-To remove it, use Windows Settings > Apps, or run `Uninstall.exe` in `%LOCALAPPDATA%\Programs\ashikuOS`.
+To remove it, first switch off both options in System Settings > Lock Screen if you used them, so that Windows gets its own back. Then use Windows Settings > Apps, or run `Uninstall.exe` in `%LOCALAPPDATA%\Programs\ashikuOS`.
 
 ## Make it yours
 
@@ -55,7 +89,6 @@ This uses the C# compiler that is already part of Windows. `package.ps1` makes t
 
 ## Good to know
 
-- Your settings stay on your computer, in the `data` folder. ashikuOS sends nothing anywhere.
 - The Lake, Morning, Sunset, Dunes, Glow and Ribbon wallpapers are read from Windows 11 itself and are not part of this project. Without them, a painted wallpaper is used.
 - Not made by or connected with Apple or Microsoft. The icons are original drawings or come from the apps on your computer.
 

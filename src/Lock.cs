@@ -33,6 +33,27 @@ namespace AshikuOS
         {
             if (App.Test) return; Conf.Set("lock", on ? "1" : "0"); if (on) Apply(); else if (File.Exists(Before)) Send(Before, false);
         }
+        // A calm sign-in page: Windows leaves the picture sharp behind the password box, and the lock screen shows no tips, weather
+        // or other widgets. The first two are switches for the whole computer, so Windows asks for permission. They are set with
+        // Windows' own reg.exe; nothing of ours runs with those rights.
+        const string Sys = @"SOFTWARE\Policies\Microsoft\Windows\System", Dsh = @"SOFTWARE\Policies\Microsoft\Dsh", Tips = @"Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager", Scr = @"Software\Microsoft\Windows\CurrentVersion\Lock Screen";
+        public static bool Calm { get { try { using (var root = Microsoft.Win32.RegistryKey.OpenBaseKey(Microsoft.Win32.RegistryHive.LocalMachine, Microsoft.Win32.RegistryView.Registry64)) using (var k = root.OpenSubKey(Sys)) return k != null && Convert.ToInt32(k.GetValue("DisableAcrylicBackgroundOnLogon", 0)) == 1; } catch { return false; } } }
+        // done is called on the same thread with how things really are afterwards; the person may have said no.
+        public static void SetCalm(bool on, Action<bool> done)
+        {
+            if (App.Test) return; string s = Environment.GetFolderPath(Environment.SpecialFolder.System), reg = "\"" + Path.Combine(s, "reg.exe") + "\" ", a = "\"HKLM\\" + Sys + "\" /v DisableAcrylicBackgroundOnLogon", b = "\"HKLM\\" + Dsh + "\" /v DisableWidgetsOnLockScreen";
+            string args = "/d /s /c \"" + (on ? reg + "add " + a + " /t REG_DWORD /d 1 /f & " + reg + "add " + b + " /t REG_DWORD /d 1 /f" : reg + "delete " + a + " /f & " + reg + "delete " + b + " /f") + "\""; var ui = System.Windows.Threading.Dispatcher.CurrentDispatcher;
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                try { using (var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Path.Combine(s, "cmd.exe"), args) { Verb = "runas", UseShellExecute = true, WindowStyle = System.Diagnostics.ProcessWindowStyle.Hidden })) p.WaitForExit(20000); } catch (System.ComponentModel.Win32Exception) { /* said no */ } catch (Exception e) { Conf.Log(e); }
+                bool now = Calm; if (now == on) { Own(Tips, "RotatingLockScreenOverlayEnabled", on); Own(Tips, "SubscribedContent-338387Enabled", on); Own(Scr, "LockScreenWidgetsEnabled", on); } ui.BeginInvoke((Action)delegate { done(now); });
+            });
+        }
+        // Switches one of the person's own settings off, and back to what it was.
+        static void Own(string key, string name, bool off)
+        {
+            try { using (var k = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(key)) { string mem = "was-" + name; if (off) { if (Conf.Get(mem, "") == "") { object v = k.GetValue(name); Conf.Set(mem, v == null ? "none" : Convert.ToString(v)); } k.SetValue(name, 0, Microsoft.Win32.RegistryValueKind.DWord); return; } string w = Conf.Get(mem, ""); int n; if (w == "none") k.DeleteValue(name, false); else if (int.TryParse(w, out n)) k.SetValue(name, n, Microsoft.Win32.RegistryValueKind.DWord); Conf.Set(mem, ""); } } catch (Exception e) { Conf.Log(e); }
+        }
         // Makes the picture if the setting is on but it was never made.
         public static void Keep() { if (On && !File.Exists(Ours)) Apply(); }
         public static void Apply()

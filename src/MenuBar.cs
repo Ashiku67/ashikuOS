@@ -32,17 +32,17 @@ namespace AshikuOS
             bool lt = UI.TopIsLight && !UI.Dark; bg.Background = Frost ? UI.WallGlass(0, 0, UI.PW, H * 6) : UI.B("#01000000"); shade.Background = Frost ? Glass(lt) : UI.Dark ? UI.B("#30000000") : UI.B("#06FFFFFF"); shade.BorderBrush = UI.B(lt ? "#A8FFFFFF" : "#40FFFFFF"); shade.BorderThickness = new Thickness(0, 0, 0, Frost ? 1 : 0);
             left.Children.Clear(); lights = new Lights { Target = delegate { return maxWin; }, Margin = new Thickness(0, 0, 6, 0), Visibility = maxWin == IntPtr.Zero ? Visibility.Collapsed : Visibility.Visible }; left.Children.Add(lights); right.Children.Clear(); titles.Clear();
             Add(left, "logo", new Path { Data = Icons.Logo, Fill = Ink, VerticalAlignment = VerticalAlignment.Center, Width = 25, Height = 13, Stretch = Stretch.Uniform }, LogoMenu);
-            appName = UI.T(cur.Name, 12, Ink, FontWeights.SemiBold); Add(left, "app", appName, AppMenu);
-            foreach (var p in new[] { Tuple.Create("File", (Func<List<MItem>>)FileMenu), Tuple.Create("Edit", (Func<List<MItem>>)EditMenu), Tuple.Create("View", (Func<List<MItem>>)ViewMenu), Tuple.Create("Go", (Func<List<MItem>>)GoMenu), Tuple.Create("Window", (Func<List<MItem>>)WindowMenu), Tuple.Create("Help", (Func<List<MItem>>)HelpMenu) }) Add(left, p.Item1, UI.T(p.Item1, 12, Ink), p.Item2);
+            appName = UI.T(cur.Name, 10, Ink, FontWeights.SemiBold); Add(left, "app", appName, AppMenu);
+            foreach (var p in new[] { Tuple.Create("File", (Func<List<MItem>>)FileMenu), Tuple.Create("Edit", (Func<List<MItem>>)EditMenu), Tuple.Create("View", (Func<List<MItem>>)ViewMenu), Tuple.Create("Go", (Func<List<MItem>>)GoMenu), Tuple.Create("Window", (Func<List<MItem>>)WindowMenu), Tuple.Create("Help", (Func<List<MItem>>)HelpMenu) }) Add(left, p.Item1, UI.T(p.Item1, 10, Ink), p.Item2);
             titles["Go"].Visibility = cur == Apps.Finder ? Visibility.Visible : Visibility.Collapsed;
-            bat = UI.T("", 12, Ink); if (System.Windows.Forms.SystemInformation.PowerStatus.BatteryChargeStatus != System.Windows.Forms.BatteryChargeStatus.NoSystemBattery) AddPop(right, "battery", bat, delegate { Go("ms-settings:batterysaver"); return null; });
+            bat = UI.T("", 10, Ink); if (System.Windows.Forms.SystemInformation.PowerStatus.BatteryChargeStatus != System.Windows.Forms.BatteryChargeStatus.NoSystemBattery) AddPop(right, "battery", bat, delegate { Go("ms-settings:batterysaver"); return null; });
             if (Lightshot.Here) AddPop(right, "shot", new Path { Width = 15, Height = 15, Stroke = Ink, StrokeThickness = 1.3, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round, VerticalAlignment = VerticalAlignment.Center, Data = Geometry.Parse("M1.2,14 L8.8,6 M3.4,11.6 C2,7.4 5.6,2 13.8,1 C14.2,6.4 11.6,11.4 5.6,11.8 L3.4,11.6 M6.6,8.4 L10.6,8 M8,6.8 L8.3,4.2") }, delegate { Lightshot.Shoot(); return null; });
             net = new Path { Width = 18, Height = 13, Fill = Ink, VerticalAlignment = VerticalAlignment.Center, Data = Fan }; AddPop(right, "net", net, delegate { Go("ms-settings:network-status"); return null; });
             AddPop(right, "search", new Path { Width = 15, Height = 15, Stroke = Ink, StrokeThickness = 1.7, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, VerticalAlignment = VerticalAlignment.Center, Data = Geometry.Parse("M11,6.2 A4.8,4.8 0 1 1 1.4,6.2 A4.8,4.8 0 1 1 11,6.2 M9.8,9.8 L13.8,13.8") }, delegate { App.Spotlight(); return null; });
             var cc = new Canvas { Width = 17, Height = 14, VerticalAlignment = VerticalAlignment.Center };
             for (int i = 0; i < 2; i++) { var r = new Rectangle { Width = 16, Height = 6, RadiusX = 3, RadiusY = 3, Stroke = Ink, StrokeThickness = 1.3 }; Canvas.SetTop(r, i * 7.8); cc.Children.Add(r); var e = new Ellipse { Width = 6, Height = 6, Fill = Ink }; Canvas.SetTop(e, i * 7.8); Canvas.SetLeft(e, i == 0 ? 0 : 10); cc.Children.Add(e); }
             AddPop(right, "cc", cc, delegate { return new ControlCentre().P; });
-            clock = UI.T("", 12, Ink, FontWeights.Medium); AddPop(right, "clock", clock, delegate { return CalendarPop.Make(); }); Clock();
+            clock = UI.T("", 10, Ink, FontWeights.Medium); AddPop(right, "clock", clock, delegate { return CalendarPop.Make(); }); Clock();
         }
 
         // Light on the upper edge, clear in the middle, a glow along the bottom: a strip of glass rather than a painted bar.
@@ -137,8 +137,8 @@ namespace AshikuOS
         static Border Card(UIElement c, double w, double h) { return new Border { Width = w, Height = h, CornerRadius = new CornerRadius(14), Background = UI.Card, Child = c, Margin = new Thickness(5) }; }
         static FrameworkElement Tile(int glyph, string t, string sub, bool on, Action a)
         {
-            var sp = new StackPanel { Orientation = Orientation.Horizontal, Background = Brushes.Transparent, Margin = new Thickness(11, 0, 6, 0), Height = 44 };
-            sp.Children.Add(new Border { Width = 30, Height = 30, CornerRadius = new CornerRadius(15), Background = on ? UI.Blue : UI.B(UI.Dark ? "#40FFFFFF" : "#24000000"), Child = UI.G(glyph, 14, on ? Brushes.White : UI.Text) });
+            var sp = new StackPanel { Orientation = Orientation.Horizontal, Background = Brushes.Transparent, Margin = new Thickness(12, 0, 8, 0), Height = 50 };
+            sp.Children.Add(new Border { Width = 32, Height = 32, CornerRadius = new CornerRadius(16), Background = on ? UI.Blue : UI.B(UI.Dark ? "#40FFFFFF" : "#24000000"), Child = UI.G(glyph, 14, on ? Brushes.White : UI.Text) });
             var v = new StackPanel { Margin = new Thickness(9, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center }; v.Children.Add(UI.T(t, 12.5, UI.Text, FontWeights.SemiBold)); if (sub != "") v.Children.Add(UI.T(sub, 11, UI.Sub)); sp.Children.Add(v);
             UI.Click(sp, delegate { Pop.CloseAll(); a(); }); return sp;
         }
@@ -148,9 +148,9 @@ namespace AshikuOS
         public ControlCentre()
         {
             bool up, wifi; string name; App.NetState(out up, out wifi, out name);
-            var conn = Card(V(Tile(wifi || !up ? 0xE701 : 0xE839, wifi || !up ? "Wi-Fi" : "Ethernet", up ? "Connected" : "Off", up, delegate { MenuBar.Go("ms-settings:network-status"); }), Tile(0xE702, "Bluetooth", "Settings", false, delegate { MenuBar.Go("ms-settings:bluetooth"); }), Tile(0xE8AF, "Nearby Share", "Settings", false, delegate { MenuBar.Go("ms-settings:crossdevice"); })), 158, 150);
-            var side = V(Card(V(Tile(0xE708, "Dark Mode", UI.Dark ? "On" : "Off", UI.Dark, App.ToggleDark)), 158, 70), Card(V(Tile(0xE7F4, "Displays", "Settings", false, delegate { MenuBar.Go("ms-settings:display"); })), 158, 70));
-            double val = Audio.Volume; const double SW = 304; var tr = new Grid { Width = SW, Height = 26, Background = Brushes.Transparent, Margin = new Thickness(0, 6, 0, 0) };
+            var conn = Card(V(Tile(wifi || !up ? 0xE701 : 0xE839, wifi || !up ? "Wi-Fi" : "Ethernet", up ? "Connected" : "Off", up, delegate { MenuBar.Go("ms-settings:network-status"); }), Tile(0xE702, "Bluetooth", "Settings", false, delegate { MenuBar.Go("ms-settings:bluetooth"); }), Tile(0xE8AF, "Nearby Share", "Settings", false, delegate { MenuBar.Go("ms-settings:crossdevice"); })), 178, 166);
+            var side = V(Card(V(Tile(0xE708, "Dark Mode", UI.Dark ? "On" : "Off", UI.Dark, App.ToggleDark)), 178, 78), Card(V(Tile(0xE7F4, "Displays", "Settings", false, delegate { MenuBar.Go("ms-settings:display"); })), 178, 78));
+            double val = Audio.Volume; const double SW = 338; var tr = new Grid { Width = SW, Height = 26, Background = Brushes.Transparent, Margin = new Thickness(0, 6, 0, 0) };
             tr.Children.Add(new Border { CornerRadius = new CornerRadius(13), Background = UI.B(UI.Dark ? "#38FFFFFF" : "#22000000") });
             var fill = new Border { CornerRadius = new CornerRadius(13), Background = Brushes.White, HorizontalAlignment = HorizontalAlignment.Left, BorderBrush = UI.B("#22000000"), BorderThickness = new Thickness(.6) }; tr.Children.Add(fill);
             var ic = UI.G(0xE767, 13, UI.B("#6A6A70")); ic.HorizontalAlignment = HorizontalAlignment.Left; ic.Margin = new Thickness(7, 0, 0, 0); tr.Children.Add(ic);
@@ -159,9 +159,9 @@ namespace AshikuOS
             tr.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs m) { tr.CaptureMouse(); set(m); }; tr.MouseMove += delegate(object s, MouseEventArgs m) { if (tr.IsMouseCaptured) set(m); }; tr.MouseLeftButtonUp += delegate { tr.ReleaseMouseCapture(); };
             var st = UI.T("Sound", 12.5, UI.Text, FontWeights.SemiBold); var sound = V(st, tr); sound.HorizontalAlignment = HorizontalAlignment.Center;
             Func<int, int, UIElement> media = (gl, vk) => { var b = new Border { Width = 48, Height = 34, CornerRadius = new CornerRadius(8), Background = Brushes.Transparent, Child = UI.G(gl, 17, UI.Text) }; b.MouseEnter += delegate { b.Background = UI.Card; }; b.MouseLeave += delegate { b.Background = Brushes.Transparent; }; UI.Click(b, delegate { N.Keys(vk); }); return b; };
-            var np = Row(UI.T("Media", 12.5, UI.Text, FontWeights.SemiBold), new Border { Width = 122 }, media(0xE892, 0xB1), media(0xE768, 0xB3), media(0xE893, 0xB0));
-            var tools = Row(Card(V(Tile(0xE722, "Screenshot", "", false, delegate { if (Lightshot.Here) Lightshot.Shoot(); else MenuBar.Go("ms-screenclip:"); })), 158, 56), Card(V(Tile(0xEA8F, "Notifications", "", false, delegate { N.Keys(0x5B, 0x4E); })), 158, 56));
-            var all = V(Row(conn, side), Card(sound, 326, 74), Card(np, 326, 56), tools); all.Margin = new Thickness(7); P = new Pop(all, 20, false);
+            var np = new Grid { Width = SW }; var keys = Row(media(0xE892, 0xB1), media(0xE768, 0xB3), media(0xE893, 0xB0)); keys.HorizontalAlignment = HorizontalAlignment.Right; keys.Margin = new Thickness(0, 0, -8, 0); np.Children.Add(UI.T("Media", 12.5, UI.Text, FontWeights.SemiBold)); np.Children.Add(keys);
+            var tools = Row(Card(V(Tile(0xE722, "Screenshot", "", false, delegate { if (Lightshot.Here) Lightshot.Shoot(); else MenuBar.Go("ms-screenclip:"); })), 178, 58), Card(V(Tile(0xEA8F, "Notifications", "", false, delegate { N.Keys(0x5B, 0x4E); })), 178, 58));
+            var all = V(Row(conn, side), Card(sound, 366, 78), Card(np, 366, 58), tools); all.Margin = new Thickness(7); P = new Pop(all, 22, false);
         }
     }
 

@@ -153,6 +153,8 @@ namespace AshikuOS
             return Match(h, pid);
         }
 
+        // Older programs own their main window through a hidden one; people see it as the program itself.
+        static bool Hidden(IntPtr h) { return N.Class(h) == "TApplication" && !N.IsWindowVisible(h); }
         public static List<Win> Windows()
         {
             var r = new List<Win>();
@@ -160,7 +162,7 @@ namespace AshikuOS
             {
                 if (!N.IsWindowVisible(h)) return true;
                 int ex = N.GetWindowLong(h, -20);
-                if ((ex & 0x40000) == 0 && ((ex & 0x80) != 0 || N.GetWindow(h, 4) != IntPtr.Zero)) return true;
+                if ((ex & 0x40000) == 0 && ((ex & 0x80) != 0 || N.GetWindow(h, 4) != IntPtr.Zero) && !Hidden(N.GetWindow(h, 4))) return true;
                 if ((ex & 0x08000000) != 0 && (ex & 0x40000) == 0) return true;
                 string t = N.Text(h); if (t.Length == 0) return true;
                 string c = N.Class(h); if (c == "Progman" || c == "WorkerW" || c == "Shell_TrayWnd") return true;

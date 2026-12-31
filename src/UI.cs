@@ -25,7 +25,7 @@ namespace AshikuOS
         public static readonly Brush Blue = B("#0A7AFF");
         public static Brush B(string h) { var b = new SolidColorBrush(Icons.C(h)); b.Freeze(); return b; }
         public static Brush Text { get { return B(Dark ? "#FFFFFF" : "#111113"); } }
-        public static Brush Sub { get { return B(Dark ? "#DCDCE1" : "#313136"); } }
+        public static Brush Sub { get { return B(Dark ? "#BDBDC6" : "#55555D"); } }
         static double Clear { get { return Conf.Num("glass", .55); } }
         static Brush A(double a, byte r, byte g, byte b) { var x = new SolidColorBrush(Color.FromArgb((byte)(Math.Max(0, Math.Min(1, a)) * 255), r, g, b)); x.Freeze(); return x; }
         public static Brush Tint { get { return Dark ? A(.80 - .42 * Clear, 24, 25, 30) : A(.86 - .50 * Clear, 248, 249, 252); } }
@@ -194,7 +194,7 @@ namespace AshikuOS
                 var tx = UI.T(it.Text, 13.5, it.Off ? UI.B(UI.Dark ? "#66FFFFFF" : "#55000000") : UI.Text); tx.MaxWidth = 330; Grid.SetColumn(tx, 1); g.Children.Add(tx);
                 var kx = UI.T(it.Key, 12.5, UI.Sub); kx.Margin = new Thickness(28, 0, 0, 0); Grid.SetColumn(kx, 3); g.Children.Add(kx);
                 TextBlock ck = null; if (it.Check) { ck = UI.G(0xE73E, 10, UI.Text); ck.HorizontalAlignment = HorizontalAlignment.Left; g.Children.Add(ck); }
-                var b = new Border { Height = 26, CornerRadius = new CornerRadius(6), Background = Brushes.Transparent, Child = g };
+                var b = new Border { Height = 27, CornerRadius = new CornerRadius(7), Background = Brushes.Transparent, Child = g };
                 if (!it.Off)
                 {
                     var act = it.Do;

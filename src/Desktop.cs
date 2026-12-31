@@ -87,6 +87,7 @@ namespace AshikuOS
             if (live == null) return; var a = scr.Bounds; bool hid = false; foreach (var z in open) { RECT r; if (N.IsIconic(z.H) || !N.GetWindowRect(z.H, out r)) continue; double x = Math.Min(r.R, a.Right) - Math.Max(r.L, a.Left), y = Math.Min(r.B, a.Bottom) - Math.Max(r.T, a.Top); if (x > 0 && y > 0 && x * y > a.Width * (double)a.Height * .85) { hid = true; break; } } live.Go(!hid);
         }
         public void Close() { if (live != null) live.End(); soon.Stop(); beat.Stop(); foreach (var f in fw) f.Dispose(); W.Close(); }
+        public bool Main { get { return scr.Primary; } }
         public void Restyle() { Paper(); if (scr.Primary) { Files(); Widgets(); } }
 
         void Blank(Point p)
@@ -97,10 +98,10 @@ namespace AshikuOS
         // Files run down the right-hand side, newest column to the left, as on a Mac.
         void Files()
         {
-            files.Children.Clear(); tiles.Clear(); var l = new List<FI>(); foreach (string d in new[] { Mine, All }) try { l.AddRange(FI.In(d)); } catch { } const double cw = 118, ch = 116; double y0 = 40; int rows = Math.Max(1, (int)((h - y0 - 100) / ch)), i = 0;
+            files.Children.Clear(); tiles.Clear(); var l = new List<FI>(); foreach (string d in new[] { Mine, All }) try { l.AddRange(FI.In(d)); } catch { } const double cw = 118, ch = 116; double y0 = 40; int rows = Math.Max(1, (int)((h - y0 - 100) / ch)), i = 0; double off = App.DockAt(2);
             foreach (var f in l.OrderBy(z => z.Dir ? 0 : z.Name.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase) ? 2 : 1).ThenBy(z => z.Shown))
             {
-                var t = new Tile(f, 64, true); Canvas.SetLeft(t, w - 124 - (i / rows) * cw); Canvas.SetTop(t, y0 + (i % rows) * ch); i++; tiles.Add(t); files.Children.Add(t); Point at = new Point(); bool armed = false; var g = f;
+                var t = new Tile(f, 64, true); Canvas.SetLeft(t, w - 124 - off - (i / rows) * cw); Canvas.SetTop(t, y0 + (i % rows) * ch); i++; tiles.Add(t); files.Children.Add(t); Point at = new Point(); bool armed = false; var g = f;
                 t.MouseLeftButtonDown += delegate(object o, MouseButtonEventArgs e) { e.Handled = true; Pop.CloseAll(); foreach (var z in tiles) z.Select(z == t); at = e.GetPosition(cv); armed = true; if (e.ClickCount == 2) { armed = false; g.Open(); } };
                 t.MouseMove += delegate(object o, MouseEventArgs e) { if (!armed || e.LeftButton != MouseButtonState.Pressed || (e.GetPosition(cv) - at).Length < 8) return; armed = false; DragDrop.DoDragDrop(t, new DataObject(DataFormats.FileDrop, new[] { g.Path }), DragDropEffects.Copy | DragDropEffects.Move); };
                 t.MouseRightButtonUp += delegate(object o, MouseButtonEventArgs e) { e.Handled = true; foreach (var z in tiles) z.Select(z == t); var p = e.GetPosition(W); Pop.Menu(FileOps.Menu(new List<FI> { g }, delegate { N.SetForegroundWindow(new WindowInteropHelper(W).Handle); W.Activate(); t.Rename(); })).ShowAt(p.X + ((Point)W.Tag).X, p.Y + ((Point)W.Tag).Y); };
@@ -140,7 +141,7 @@ namespace AshikuOS
 
         public void Widgets()
         {
-            wid.Children.Clear(); tick = null; if (!scr.Primary || Conf.Get("widgets", "1") != "1") return; const double A = 164, G = 16; var ic = System.Globalization.CultureInfo.InvariantCulture; Action every = null; double x0 = 26, y0 = 48; bool half = false;
+            wid.Children.Clear(); tick = null; if (!scr.Primary || Conf.Get("widgets", "1") != "1") return; const double A = 164, G = 16; var ic = System.Globalization.CultureInfo.InvariantCulture; Action every = null; double x0 = 26 + App.DockAt(0), y0 = 48; bool half = false;
             Action<string> run = nme => { var c = Apps.All.FirstOrDefault(z => z.Name == nme); if (c != null) c.Launch(); };
             // Small widgets sit two to a row and wide ones take a whole row; a full column continues to the right.
             Func<bool, double, Point> place = (wide, tall) => { if (wide && half) { half = false; y0 += A + G; } if (y0 + tall > h - 110 && !half) { x0 += A * 2 + G * 2; y0 = 48; } var p = new Point(half ? x0 + A + G : x0, y0); if (wide) y0 += tall + G; else { if (half) y0 += A + G; half = !half; } return p; };

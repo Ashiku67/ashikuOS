@@ -13,14 +13,14 @@ using System.Windows.Threading;
 
 [assembly: System.Reflection.AssemblyTitle("ashikuOS launcher")]
 [assembly: System.Reflection.AssemblyProduct("ashikuOS")]
-[assembly: System.Reflection.AssemblyVersion("2.6.0.0")]
-[assembly: System.Reflection.AssemblyFileVersion("2.6.0.0")]
+[assembly: System.Reflection.AssemblyVersion("2.7.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("2.7.0.0")]
 
 namespace AshikuOS
 {
     static class App
     {
-        public const string Version = "2.6"; public static bool Test; public static double S = 1; public static readonly uint Pid = (uint)Process.GetCurrentProcess().Id;
+        public const string Version = "2.7"; public static bool Test; public static double S = 1; public static readonly uint Pid = (uint)Process.GetCurrentProcess().Id;
         public static Dock Dock; static readonly List<MenuBar> bars = new List<MenuBar>(); public static List<MenuBar> Bars { get { return bars; } } static AppBar dockStrip; static readonly List<Desk> desks = new List<Desk>(); static DateTime iconDay = DateTime.Today; static readonly List<AppBar> strips = new List<AppBar>(); static Application app; static DispatcherTimer tick; static bool keepTaskbar, quitting; static uint cmdMsg, tbMsg; static string file; static string[] frameTest; static int netTick; static IntPtr hot; const string SinkName = "ashikuOS.sink"; static HwndSource sink;
         public static string SpotKey = "Alt+Space";
         static readonly string Exe = typeof(App).Assembly.Location;
@@ -32,7 +32,11 @@ namespace AshikuOS
             if (a.Length == 2 && a[0] == "--make-icon") { Icons.WriteIco(a[1]); return 0; }
             if (a.Length == 1 && a[0] == "--restore") { Taskbar.Restore(); Pointer.Restore(); return 0; }
             if (a.Length == 2 && a[0] == "--import") return MacIcons.Import(a[1]) > 0 ? 0 : 1;
-            if (a.Length == 2 && a[0] == "--guard") { try { Process.GetProcessById(int.Parse(a[1])).WaitForExit(); } catch { } Pointer.Restore(); if (File.Exists(Path.Combine(Conf.Dir, "taskbar.txt"))) Taskbar.Restore(); return 0; }
+            if (a.Length == 2 && a[0] == "--guard") { int code = 0; double ran = 0; try { var p = Process.GetProcessById(int.Parse(a[1])); IntPtr ph = p.Handle; DateTime from = p.StartTime; p.WaitForExit(); ran = (DateTime.Now - from).TotalSeconds; GetExitCodeProcess(ph, out code); } catch { }
+                Pointer.Restore(); if (!File.Exists(Path.Combine(Conf.Dir, "taskbar.txt"))) return 0; Taskbar.Restore();
+                // It ended by itself: start it again, unless it had only just opened, or someone ended it in Task Manager (code 1).
+                if (code != 0 && code != 1 && ran > 60) { Conf.Log(new Exception("ashikuOS ended unexpectedly, code 0x" + code.ToString("X8") + "; started again")); Process.Start(new ProcessStartInfo(Exe) { UseShellExecute = false }); } return 0;
+            }
             if (a.Length == 4 && a[0] == "--frametest") frameTest = a; Test = a.Length == 2 && a[0] == "--selftest"; file = Test ? a[1] : null;
             if (Test && a[1].EndsWith("dark")) UI.Dark = true;
             cmdMsg = N.RegisterWindowMessage("ashikuOS.command"); tbMsg = N.RegisterWindowMessage("TaskbarCreated");
@@ -84,7 +88,7 @@ namespace AshikuOS
         static void Build()
         {
             wallKey = WallKey(); foreach (var s in System.Windows.Forms.Screen.AllScreens) { if (Test && !s.Primary) continue; var k = new Desk(s); k.Show(); desks.Add(k); } foreach (var s in System.Windows.Forms.Screen.AllScreens.OrderBy(z => z.Primary ? 0 : 1)) { if (Test && !s.Primary) continue; var b = new MenuBar(s); b.W.Show(); bars.Add(b); if (!Test) strips.Add(new AppBar(b.W, 1, s, (int)Math.Ceiling(MenuBar.H * S))); }
-            Dock = new Dock(); Dock.W.Show(); if (Test) return;
+            Dock = new Dock(); Dock.W.Show(); dockKey = DockAt(0) + "/" + DockAt(2); if (Test) return;
             foreach (var s in strips) s.Set(); DockStrip();
             if (sink == null) { /* Broadcasts such as TaskbarCreated skip owned windows, so listen on a hidden unowned one. */ sink = new HwndSource(new HwndSourceParameters(SinkName) { Width = 0, Height = 0, WindowStyle = unchecked((int)0x80000000), ExtendedWindowStyle = 0x80 }); sink.AddHook(Hook); } hot = sink.Handle;
             if (!N.RegisterHotKey(hot, 1, 0x4001, 0x20)) { SpotKey = "Ctrl+Alt+Space"; N.RegisterHotKey(hot, 1, 0x4003, 0x20); }
@@ -94,7 +98,7 @@ namespace AshikuOS
         static void DockStrip() { if (dockStrip != null) { dockStrip.Remove(); strips.Remove(dockStrip); dockStrip = null; } if (Dock.Hides) return; dockStrip = new AppBar(Dock.W, Dock.Edge, System.Windows.Forms.Screen.PrimaryScreen, (int)Math.Ceiling(Dock.Reserved * S)); strips.Add(dockStrip); dockStrip.Set(); }
         static DispatcherTimer stripSoon;
         // The reserved strip follows the Dock a moment later, so windows don't jump while a slider is being dragged.
-        public static void DockChanged() { Dock.Configure(); if (Test) return; if (stripSoon == null) { stripSoon = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(350) }; stripSoon.Tick += delegate { stripSoon.Stop(); DockStrip(); Tick(); }; } stripSoon.Stop(); stripSoon.Start(); }
+        public static void DockChanged() { Dock.Configure(); if (Test) { Clear(); return; } if (stripSoon == null) { stripSoon = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(350) }; stripSoon.Tick += delegate { stripSoon.Stop(); DockStrip(); Clear(); Tick(); }; } stripSoon.Stop(); stripSoon.Start(); }
         static void Rebuild() { if (quitting) return; Teardown(); UI.LoadWall(); Build(); Dock.LoadPins(); Tick(); Frames.Start(); }
 
         static IntPtr Hook(IntPtr h, int m, IntPtr w, IntPtr l, ref bool done)
@@ -105,6 +109,12 @@ namespace AshikuOS
             return IntPtr.Zero;
         }
 
+        // A film or a game that fills a screen, also while you work on the other one. Small windows on top of it do not count.
+        static bool Film(System.Windows.Forms.Screen s, List<Win> open)
+        {
+            var b = s.Bounds; foreach (var w in open) { RECT r; if (N.IsIconic(w.H) || !N.GetWindowRect(w.H, out r)) continue; double x = Math.Min(r.R, b.Right) - Math.Max(r.L, b.Left), y = Math.Min(r.B, b.Bottom) - Math.Max(r.T, b.Top); if (x <= 0 || y <= 0 || x * y < b.Width * (double)b.Height * .5) continue; return r.L <= b.Left && r.T <= b.Top && r.R >= b.Right && r.B >= b.Bottom && !FinderWin.Mine(w.H) && !Frames.Stray(w.H); } return false;
+        }
+        [System.Runtime.InteropServices.DllImport("kernel32.dll")] static extern bool GetExitCodeProcess(IntPtr h, out int code);
         static IntPtr last;
         public static void Tick()
         {
@@ -117,7 +127,7 @@ namespace AshikuOS
                 foreach (var k in desks) k.Watch(open); foreach (var b in bars) { bool here = bars.Count == 1 || (fs == null ? b.Scr.Primary : b.Scr.DeviceName == fs); if (here) b.SetApp(a, desk ? IntPtr.Zero : f); else { var t = wl.FirstOrDefault(z => System.Windows.Forms.Screen.FromHandle(z.H).DeviceName == b.Scr.DeviceName); b.SetApp(t == null ? Apps.Finder : t.App, t == null ? IntPtr.Zero : t.H); } b.Focus(here); b.Clock(); }
                 if (netTick++ % 8 == 0) ThreadPool.QueueUserWorkItem(delegate { bool up, wifi; string n; NetState(out up, out wifi, out n); bool full = Feel.TrashFull(); app.Dispatcher.BeginInvoke((Action)delegate { foreach (var b in bars) b.Net(up, wifi); if (Dock != null) Dock.SetTrash(full); }); });
                 RECT r; N.GetWindowRect(f, out r); 
-                foreach (var b in bars) { var s = b.Scr.Bounds; bool full = !desk && pid != Pid && r.L <= s.Left && r.T <= s.Top && r.R >= s.Right && r.B >= s.Bottom; Vis(b.W, !full); if (b.Scr.Primary) Vis(Dock.W, !full); }
+                foreach (var b in bars) { var s = b.Scr.Bounds; bool full = !desk && pid != Pid && !Frames.Stray(f) && r.L <= s.Left && r.T <= s.Top && r.R >= s.Right && r.B >= s.Bottom || !(desk && b.Scr.Primary) && b.Scr.DeviceName != fs && Film(b.Scr, open); Vis(b.W, !full); if (b.Scr.Primary) Vis(Dock.W, !full); }
             }
             catch (Exception e) { Conf.Log(e); }
         }
@@ -132,6 +142,9 @@ namespace AshikuOS
         static DateTime spotAt; static Spot spot;
         public static void Spotlight() { if (Pad.Current != null) Pad.Current.Close(); if (spot != null && Pop.Current != null && Pop.Current.W == spot.W) { Pop.CloseAll(); return; } spotAt = DateTime.Now; spot = new Spot(); N.SetForegroundWindow(new WindowInteropHelper(spot.W).EnsureHandle()); spot.Show(); N.SetForegroundWindow(new WindowInteropHelper(spot.W).Handle); }
         public static void Launchpad() { Pop.CloseAll(); if (Pad.Current != null) { Pad.Current.Close(); return; } var p = new Pad(); N.SetForegroundWindow(new WindowInteropHelper(p.W).Handle); N.SetWindowPos(new WindowInteropHelper(Dock.W).Handle, (IntPtr)(-1), 0, 0, 0, 0, 0x13); }
+        // How much of the main screen the Dock takes at an edge (0 left, 2 right), so that nothing on the desktop lies under it.
+        public static double DockAt(uint edge) { return Dock == null || Dock.Hides || Dock.Edge != edge ? 0 : Dock.Reserved; }
+        static void Clear() { string k = DockAt(0) + "/" + DockAt(2); if (k == dockKey) return; dockKey = k; foreach (var d in desks) if (d.Main) d.Restyle(); } static string dockKey = "0/0";
         public static void Rewidget() { foreach (var k in desks) k.Widgets(); }
         public static void Restyle() { foreach (var b in bars) b.Restyle(); foreach (var k in desks) k.Restyle(); Dock.Restyle(); Frames.Restyle(); netTick = 0; Tick(); }
         public static void ToggleDark() { UI.Dark = !UI.Dark; Conf.Set("dark", UI.Dark ? "1" : "0"); Restyle(); }
@@ -186,7 +199,7 @@ namespace AshikuOS
             }
             Conf.Test("autohide", "0"); Dock.Configure(); Directory.CreateDirectory(file); var b = bars[0]; desks[0].Restyle(); Pump(1500); Shot("1-desktop", b.W, Dock.W); Dock.Simulate(4); Shot("2-dock-hover", b.W, Dock.W);
             b.Demo("logo"); Shot("3-menu", b.W, Pop.Current.W, Dock.W); b.Demo("cc"); Shot("4-control", b.W, Pop.Current.W, Dock.W); b.Demo("clock"); Shot("5-calendar", b.W, Pop.Current.W, Dock.W); Pop.CloseAll();
-            var s = new Spot().Show("c"); Shot("6-spotlight", b.W, s.W, Dock.W); Pop.CloseAll(); var ar = Dialogs.AskRefresh(); Shot("18-refresh", b.W, ar, Dock.W); ar.Close(); var su = Author.Support(); Shot("19-support", b.W, su, Dock.W); su.Close(); { var bf = new Boot.Face { Width = UI.PW, Height = UI.PH }; for (int i = 0; i < 90; i++) bf.Step(i / 40.0, .025, false); var bw = UI.Bare(); bw.Width = UI.PW; bw.Height = UI.PH; bw.Left = -9000; bw.Tag = new Point(0, 0); bw.Content = bf; bw.Show(); Shot("20-startup", bw); bw.Close(); } { var le = new PngBitmapEncoder(); le.Frames.Add(BitmapFrame.Create(LockScreen.Picture(1920, 1080))); using (var ls = File.Create(Path.Combine(file, "21-lock.png"))) le.Save(ls); File.WriteAllBytes(Path.Combine(file, "chime.wav"), Chime.Wav()); } var ab = Dialogs.About(); ((System.Windows.Controls.Grid)ab.Content).Children.OfType<System.Windows.Controls.StackPanel>().Last().RaiseEvent(new System.Windows.Input.MouseEventArgs(System.Windows.Input.Mouse.PrimaryDevice, 0) { RoutedEvent = System.Windows.Input.Mouse.MouseEnterEvent }); Shot("7-about", b.W, ab, Dock.W); ab.Close(); foreach (string sp in new[] { "Desktop & Dock", "Wallpaper", "General", "Network", "Appearance", "Lock Screen", "Text", "Widgets", "Users" }) { SettingsWin.Open(sp); Pump(200); Shot("9-settings-" + sp.Split(' ')[0], b.W, SettingsWin.W, Dock.W); } SettingsWin.W.Close(); Conf.Test("pos", "left"); Dock.Configure(); Dock.Simulate(4); Shot("10-left", b.W, Dock.W); Conf.Test("pos", "right"); Dock.Configure(); Dock.Simulate(4); Shot("11-right", b.W, Dock.W); Conf.Test("pos", "bottom"); Dock.Configure();
+            var s = new Spot().Show("c"); Shot("6-spotlight", b.W, s.W, Dock.W); Pop.CloseAll(); var ar = Dialogs.AskRefresh(); Shot("18-refresh", b.W, ar, Dock.W); ar.Close(); var su = Author.Support(); Shot("19-support", b.W, su, Dock.W); su.Close(); { var bf = new Boot.Face { Width = UI.PW, Height = UI.PH }; for (int i = 0; i < 90; i++) bf.Step(i / 40.0, .025, false); var bw = UI.Bare(); bw.Width = UI.PW; bw.Height = UI.PH; bw.Left = -9000; bw.Tag = new Point(0, 0); bw.Content = bf; bw.Show(); Shot("20-startup", bw); bw.Close(); } { var le = new PngBitmapEncoder(); le.Frames.Add(BitmapFrame.Create(LockScreen.Picture(1920, 1080))); using (var ls = File.Create(Path.Combine(file, "21-lock.png"))) le.Save(ls); File.WriteAllBytes(Path.Combine(file, "chime.wav"), Chime.Wav()); } var ab = Dialogs.About(); ((System.Windows.Controls.Grid)ab.Content).Children.OfType<System.Windows.Controls.StackPanel>().Last().RaiseEvent(new System.Windows.Input.MouseEventArgs(System.Windows.Input.Mouse.PrimaryDevice, 0) { RoutedEvent = System.Windows.Input.Mouse.MouseEnterEvent }); Shot("7-about", b.W, ab, Dock.W); ab.Close(); foreach (string sp in new[] { "Desktop & Dock", "Wallpaper", "General", "Network", "Appearance", "Lock Screen", "Text", "Widgets", "Users" }) { SettingsWin.Open(sp); Pump(200); Shot("9-settings-" + sp.Split(' ')[0], b.W, SettingsWin.W, Dock.W); } SettingsWin.W.Close(); Conf.Test("pos", "left"); Dock.Configure(); Clear(); Dock.Simulate(4); Shot("10-left", b.W, Dock.W); Conf.Test("pos", "right"); Dock.Configure(); Clear(); Dock.Simulate(4); Shot("11-right", b.W, Dock.W); Conf.Test("pos", "bottom"); Dock.Configure(); Clear();
             Window fi; FinderWin.Demo(Environment.GetFolderPath(Environment.SpecialFolder.Windows), false, out fi); Pump(1500); Shot("12-finder", b.W, fi, Dock.W); fi.Close(); FinderWin.DemoCols("C:\\Windows", out fi); Pump(900); Shot("15-finder-columns", b.W, fi, Dock.W); fi.Close(); if (Directory.Exists(Path.Combine(file, "demo"))) { { var pv = Viewer.Demo(Path.Combine(file, "demo", "Desktop picture.png")); Pump(1500); Shot("17-preview", b.W, pv, Dock.W); pv.Close(); } FinderWin.Demo(Path.Combine(file, "demo"), false, out fi); Pump(1500); Shot("16-finder-files", b.W, fi, Dock.W); fi.Close(); } FinderWin.Demo("C:\\Windows\\Web", true, out fi); Pump(600); Shot("13-finder-list", b.W, fi, Dock.W); fi.Close(); var sw = Switcher.Demo(); Shot("14-switch", b.W, sw, Dock.W); Switcher.Cancel(); Conf.Test("widgetlist", "Clock,Date,Computer,Calendar,Note,Battery,Photo"); Conf.Test("clockface", "digital"); foreach (string wn in new[] { "Sunset", "Together", "Moon Cat" }) { Conf.Test("wall", wn); UI.LoadWall(); Restyle(); Shot("wall-" + wn, b.W, Dock.W); } Conf.Test("wall", "Lake"); UI.LoadWall(); Restyle(); var p = new Pad(); Pump(6000); Shot("8-launchpad", p.W, Dock.W); File.WriteAllText(Path.Combine(file, "report.txt"), "apps=" + Apps.All.Count + " calc=" + Find.Calc("7/2+1") + " files=" + Find.Files("a").Count + "/" + Find.Files("pdf").Count + " vol=" + Audio.Volume); app.Shutdown();
         }
     }

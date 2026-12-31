@@ -39,6 +39,7 @@ namespace AshikuOS
             return new Border { CornerRadius = new CornerRadius(7), Background = UI.B(UI.Dark ? "#3C3D43" : "#E6E7EB"), Padding = new Thickness(1), Child = p };
         }
         static FrameworkElement Button(string t, Action a) { var b = new Border { Padding = new Thickness(12, 3, 12, 4), CornerRadius = new CornerRadius(6), Background = UI.B(UI.Dark ? "#5A5B62" : "#E6E7EB"), Child = UI.T(t, 12.5, UI.Text) }; b.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e) { e.Handled = true; }; UI.Click(b, a); return b; }
+        static FrameworkElement Dot(bool up) { var s = new StackPanel { Orientation = Orientation.Horizontal }; s.Children.Add(new Ellipse { Width = 8, Height = 8, Fill = UI.B(up ? "#30C04F" : "#FF453A"), Margin = new Thickness(0, 1, 7, 0), VerticalAlignment = VerticalAlignment.Center }); s.Children.Add(Say(up ? "Connected" : "Not connected")); return s; }
         static FrameworkElement Say(string t) { var x = UI.T(t, 13, UI.Sub); x.MaxWidth = 340; return x; }
         // A row that leads to a Windows page: grey chevron on the right, whole row clickable.
         static FrameworkElement Link(string uri) { var g = UI.G(0xE76C, 10, UI.Sub); g.Tag = uri; return g; }
@@ -85,7 +86,7 @@ namespace AshikuOS
         {
             bool up, wifi; string name; App.NetState(out up, out wifi, out name); string ip = "–", gw = "–", dns = "–", sp = "–";
             try { var n = NetworkInterface.GetAllNetworkInterfaces().FirstOrDefault(z => z.Name == name); if (n != null) { var p = n.GetIPProperties(); Func<IEnumerable<System.Net.IPAddress>, string> v4 = l => { var a = l.FirstOrDefault(z => z.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork); return a == null ? "–" : a.ToString(); }; ip = v4(p.UnicastAddresses.Select(z => z.Address)); gw = v4(p.GatewayAddresses.Select(z => z.Address)); dns = v4(p.DnsAddresses); sp = n.Speed >= 1000000000 ? n.Speed / 1000000000.0 + " Gbps" : n.Speed / 1000000 + " Mbps"; } } catch { }
-            Card(r, "", wifi ? "Wi-Fi" : "Ethernet", Say(up ? "● Connected" : "Not connected"), "Connection", Say(up ? name : "–"), "IP address", Say(ip), "Router", Say(gw), "DNS server", Say(dns), "Link speed", Say(sp));
+            Card(r, "", wifi ? "Wi-Fi" : "Ethernet", Dot(up), "Connection", Say(up ? name : "–"), "IP address", Say(ip), "Router", Say(gw), "DNS server", Say(dns), "Link speed", Say(sp));
             Card(r, "More", "Choose a Wi-Fi network", Link("ms-availablenetworks:"), "VPN", Link("ms-settings:network-vpn"), "Proxy", Link("ms-settings:network-proxy"), "Network details", Link("ms-settings:network-status"));
         }
         static void General(StackPanel r)
@@ -106,7 +107,7 @@ namespace AshikuOS
             }
             r.Children.Add(two);
             Card(r, "Glass", "Glass clarity", Slider(230, Conf.Num("glass", .55), q => { Conf.Set("glass", Conf.S(q)); App.Restyle(); }), "Menu bar", Choice(new[] { "Glass", "Clear" }, Conf.Get("bar", "frost") == "frost" ? 0 : 1, i => { Conf.Set("bar", i == 0 ? "frost" : "clear"); App.Restyle(); }));
-            Card(r, "Windows", "Red, yellow and green buttons on the left", Flag("lights", "1", delegate { if (Frames.On) Frames.Start(); else Frames.Stop(); }), "Buttons of apps with their own title row", Choice(new[] { "Same row", "Extra row" }, Conf.Get("strip", "0") == "1" ? 1 : 0, i => { Frames.Stop(); Conf.Set("strip", i == 1 ? "1" : "0"); Frames.Start(); }), "Colours of Windows apps", Link("ms-settings:colors"));
+            Card(r, "Windows", "Red, yellow and green buttons on the left", Flag("lights", "1", delegate { if (Frames.On) Frames.Start(); else Frames.Stop(); }), "Buttons of a window that fills the screen", Choice(new[] { "Menu bar", "Own row" }, Conf.Get("strip", "0") == "1" ? 1 : 0, i => { Frames.Stop(); Conf.Set("strip", i == 1 ? "1" : "0"); Frames.Start(); }), "Colours of Windows apps", Link("ms-settings:colors"));
         }
         static void Dock_(StackPanel r)
         {
@@ -148,10 +149,17 @@ namespace AshikuOS
         }
         static void Lock(StackPanel r)
         {
-            var g = new Grid { Width = 420, Height = 236, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 12, 0, 4) }; g.Children.Add(new Border { CornerRadius = new CornerRadius(12), BorderBrush = UI.Line, BorderThickness = new Thickness(1), Background = new ImageBrush(LockScreen.Picture(840, 472)) { Stretch = Stretch.UniformToFill } });
-            var s = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 34, 0, 0) }; var t1 = UI.T(DateTime.Now.ToString("h:mm"), 40, Brushes.White, FontWeights.SemiBold); t1.HorizontalAlignment = HorizontalAlignment.Center; var t2 = UI.T(DateTime.Now.ToString("dddd, d MMMM", System.Globalization.CultureInfo.InvariantCulture), 11, Brushes.White, FontWeights.Medium); t2.HorizontalAlignment = HorizontalAlignment.Center; s.Children.Add(t1); s.Children.Add(t2); g.Children.Add(s); r.Children.Add(g);
-            Card(r, "Lock and sign-in screen", "Use my wallpaper with the logo", Switch(LockScreen.On, LockScreen.Set), "Lock the computer now", Button("Lock", delegate { N.LockWorkStation(); }));
-            Note(r, "The clock and the password box belong to Windows; only the picture changes. This replaces the daily Windows Spotlight picture. When you switch it off, your last picture comes back.");
+            bool calm = LockScreen.Calm; var pic = LockScreen.Picture(840, 472); var two = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 12, 0, 4) }; r.Children.Add(two);
+            Func<string, bool, UIElement, FrameworkElement> show = (name, soft, over) =>
+            {
+                var g = new Grid { Width = 244, Height = 137, Clip = new RectangleGeometry(new Rect(0, 0, 244, 137), 10, 10) }; var im = new Image { Source = pic, Stretch = Stretch.UniformToFill }; RenderOptions.SetBitmapScalingMode(im, BitmapScalingMode.HighQuality); if (soft) { im.Effect = new System.Windows.Media.Effects.BlurEffect { Radius = 16 }; im.Margin = new Thickness(-14); } g.Children.Add(im); if (soft) g.Children.Add(new Border { Background = UI.B("#30000000") }); g.Children.Add(over);
+                var v = new StackPanel { Margin = new Thickness(6, 0, 6, 0) }; v.Children.Add(g); var t = UI.T(name, 11.5, UI.Sub); t.HorizontalAlignment = HorizontalAlignment.Center; t.Margin = new Thickness(0, 6, 0, 0); v.Children.Add(t); return v;
+            };
+            Func<string, double, double, FontWeight, TextBlock> w = (t, z, top, wt) => new TextBlock { Text = t, FontSize = z, FontFamily = UI.Big, FontWeight = wt, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, top, 0, 0) };
+            var s1 = new StackPanel { VerticalAlignment = VerticalAlignment.Top }; s1.Children.Add(w(DateTime.Now.ToString("h:mm"), 25, 17, FontWeights.SemiBold)); s1.Children.Add(w(DateTime.Now.ToString("dddd, d MMMM", System.Globalization.CultureInfo.InvariantCulture), 7.5, 0, FontWeights.Medium)); two.Children.Add(show("Lock screen", false, s1));
+            var s2 = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 10, 0, 0) }; var face = Face.Round(32); face.HorizontalAlignment = HorizontalAlignment.Center; s2.Children.Add(face); s2.Children.Add(w(Environment.UserName, 9, 4, FontWeights.SemiBold)); s2.Children.Add(new Border { Width = 58, Height = 10, CornerRadius = new CornerRadius(2), Background = UI.B("#80202028"), BorderBrush = UI.B("#70FFFFFF"), BorderThickness = new Thickness(.6), Margin = new Thickness(0, 6, 0, 0) }); two.Children.Add(show("Password or PIN", !calm, s2));
+            Card(r, "Lock and sign-in screen", "Use my wallpaper with the logo", Switch(LockScreen.On, LockScreen.Set), "Clean page, like a Mac", Switch(calm, v => LockScreen.SetCalm(v, delegate { if (at == "Lock Screen" && W != null) Go(at); })), "Lock the computer now", Button("Lock", delegate { N.LockWorkStation(); }));
+            Note(r, "Clean page keeps the picture sharp behind your name instead of blurring it, and hides tips, weather and other widgets. Windows asks for permission, because this counts for everyone who uses this computer. The clock and the password box itself belong to Windows and stay as they are.");
             Card(r, "Startup", "Black screen with the logo", Flag("boot", "1", delegate { }), "Startup sound", Flag("bootsound", "1", delegate { }), "See how it looks", Button("Play", delegate { Boot.Play(true); }));
             Note(r, "Shown when ashikuOS opens. To see it every time you sign in, turn on “Open ashikuOS at login” in General.");
         }
