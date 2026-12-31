@@ -47,7 +47,7 @@ namespace AshikuOS
 
         // Light on the upper edge, clear in the middle, a glow along the bottom: a strip of glass rather than a painted bar.
         static Brush Glass(bool lt) { string[] c = lt ? new[] { "#8CFFFFFF", "#38FFFFFF", "#2CFFFFFF", "#66FFFFFF" } : new[] { "#4CFFFFFF", "#1C000000", "#30000000", "#26FFFFFF" }; double[] at = { 0, .22, .7, 1 }; var b = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(0, 1) }; for (int i = 0; i < 4; i++) b.GradientStops.Add(new GradientStop(Icons.C(c[i]), at[i])); b.Freeze(); return b; }
-        void Add(Panel p, string key, FrameworkElement e, Func<List<MItem>> items) { AddPop(p, key, e, delegate { return Pop.Menu(items()); }); }
+        void Add(Panel p, string key, FrameworkElement e, Func<List<MItem>> items) { AddPop(p, key, e, delegate { return Pop.Menu(items().Where(z => z != null)); }); }
         void AddPop(Panel p, string key, FrameworkElement e, Func<Pop> make)
         {
             var b = new Border { Height = 24, CornerRadius = new CornerRadius(6), Padding = new Thickness(10, 0, 10, 0), Background = Brushes.Transparent, Child = e, VerticalAlignment = VerticalAlignment.Center }; p.Children.Add(b); titles[key] = b; bool isRight = p == right;
@@ -87,7 +87,7 @@ namespace AshikuOS
         {
             string login = App.LoginLink; bool li = System.IO.File.Exists(login);
             return new List<MItem> {
-                new MItem("About ashikuOS", "", delegate { Dialogs.About(); }), MItem.S,
+                new MItem("About ashikuOS", "", delegate { Dialogs.About(); }), Updates.Ready == null ? null : new MItem("Restart ashikuOS to Update…", "", delegate { Updates.Install(); }), MItem.S,
                 new MItem("System Settings…", "", delegate { Go("ms-settings:"); }), new MItem("App Store…", "", delegate { Go("ms-windows-store:"); }), MItem.S,
                 new MItem("Dock Settings…", "", delegate { SettingsWin.Open(); }), new MItem("Dark Appearance", "", App.ToggleDark) { Check = UI.Dark }, new MItem("Dock Magnification", "", App.ToggleMagnify) { Check = Conf.Get("magnify", "1") == "1" },
                 new MItem("Show Windows Taskbar", "", App.ToggleTaskbar) { Check = !Taskbar.Hidden }, new MItem("Open at Login", "", App.ToggleLogin) { Check = li }, MItem.S,

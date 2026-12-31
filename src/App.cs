@@ -13,14 +13,14 @@ using System.Windows.Threading;
 
 [assembly: System.Reflection.AssemblyTitle("ashikuOS launcher")]
 [assembly: System.Reflection.AssemblyProduct("ashikuOS")]
-[assembly: System.Reflection.AssemblyVersion("2.7.0.0")]
-[assembly: System.Reflection.AssemblyFileVersion("2.7.0.0")]
+[assembly: System.Reflection.AssemblyVersion("2.8.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("2.8.0.0")]
 
 namespace AshikuOS
 {
     static class App
     {
-        public const string Version = "2.7"; public static bool Test; public static double S = 1; public static readonly uint Pid = (uint)Process.GetCurrentProcess().Id;
+        public const string Version = "2.8"; public static bool Test; public static double S = 1; public static readonly uint Pid = (uint)Process.GetCurrentProcess().Id;
         public static Dock Dock; static readonly List<MenuBar> bars = new List<MenuBar>(); public static List<MenuBar> Bars { get { return bars; } } static AppBar dockStrip; static readonly List<Desk> desks = new List<Desk>(); static DateTime iconDay = DateTime.Today; static readonly List<AppBar> strips = new List<AppBar>(); static Application app; static DispatcherTimer tick; static bool keepTaskbar, quitting; static uint cmdMsg, tbMsg; static string file; static string[] frameTest; static int netTick; static IntPtr hot; const string SinkName = "ashikuOS.sink"; static HwndSource sink;
         public static string SpotKey = "Alt+Space";
         static readonly string Exe = typeof(App).Assembly.Location;
@@ -42,7 +42,7 @@ namespace AshikuOS
             cmdMsg = N.RegisterWindowMessage("ashikuOS.command"); tbMsg = N.RegisterWindowMessage("TaskbarCreated");
             bool first = true; Mutex mx = Test || frameTest != null ? null : new Mutex(true, "ashikuOS.single", out first);
             if (!first) { int c = a.Contains("--quit") ? 1 : a.Contains("--spotlight") ? 2 : a.Contains("--mission") ? 4 : a.Contains("--finder") ? 5 : a.Contains("--genie") ? 6 : a.Contains("--measure") ? 7 : a.Contains("--settings") ? 8 : 3; IntPtr arg = c == 6 ? (IntPtr)long.Parse(a[1]) : IntPtr.Zero; IntPtr to = N.FindWindow(null, SinkName); if (c > 1) N.AllowSetForegroundWindow(-1); N.PostMessage(to, cmdMsg, (IntPtr)c, arg); return 0; }
-            if (a.Contains("--quit")) return 0;
+            if (a.Contains("--quit")) return 0; if (first && !Test && frameTest == null && Updates.AtStart()) return 0;
             keepTaskbar = a.Contains("--keep-taskbar"); app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
             app.DispatcherUnhandledException += delegate(object s, DispatcherUnhandledExceptionEventArgs e) { Conf.Log(e.Exception); e.Handled = true; if (Test) app.Shutdown(1); };
             app.Startup += delegate { Start(); }; app.SessionEnding += delegate { Cleanup(); }; int r = app.Run(); GC.KeepAlive(mx); return r;
@@ -71,7 +71,7 @@ namespace AshikuOS
         // While the startup screen is up, nothing else may sit above it.
         public static bool Calm { get { return calm; } }
         static void After() { var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(60) }; t.Tick += delegate { if (Boot.Busy) return; t.Stop(); calm = false; foreach (var b in bars) b.W.Topmost = true; Dock.W.Topmost = true; Settled(); }; t.Start(); }
-        static void Settled() { if (Conf.Get("refresh", "") == "") Dialogs.AskRefresh(); }
+        static void Settled() { Updates.Start(); if (Conf.Get("refresh", "") == "") Dialogs.AskRefresh().Closed += delegate { if (!Updates.Asked) Dialogs.AskUpdate(); }; else if (!Updates.Asked) Dialogs.AskUpdate(); }
         // Fewer moving parts for computers with little memory or a slow processor.
         static bool Little { get { double g = new Sys.Mem().TotalGB; return g > 0 && g <= 4.5; } }
         static readonly bool weak = Environment.ProcessorCount <= 2 || Little; public static string LightDefault { get { return weak ? "1" : "0"; } }

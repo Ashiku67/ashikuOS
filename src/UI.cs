@@ -252,6 +252,14 @@ namespace AshikuOS
             var g = new Grid(); g.ColumnDefinitions.Add(new ColumnDefinition()); g.ColumnDefinitions.Add(new ColumnDefinition()); var no = Button("No", false, delegate { Conf.Set("refresh", "0"); w.Close(); }); var yes = Button("Yes", true, delegate { w.Close(); }); Grid.SetColumn(yes, 1); g.Children.Add(no); g.Children.Add(yes); sp.Children.Add(g);
             w = Panel(sp, 320, true); return w;
         }
+        public static Window AskUpdate()
+        {
+            Conf.Set("update", "0"); Window w = null; var sp = new StackPanel { Margin = new Thickness(24, 42, 24, 20) }; sp.Children.Add(new Image { Source = Icons.AppIcon(128), Width = 64, Height = 64, Margin = new Thickness(0, 0, 0, 10) });
+            Action<string, double, Brush, FontWeight, double> say = (x, z, b, f, gap) => { var t = UI.T(x, z, b, f); t.TextAlignment = TextAlignment.Center; t.TextWrapping = TextWrapping.Wrap; t.TextTrimming = TextTrimming.None; t.Margin = new Thickness(0, 0, 0, gap); sp.Children.Add(t); };
+            say("Keep ashikuOS up to date by itself?", 14, UI.Text, FontWeights.Bold, 6); say("Once a day it looks on GitHub for a new version and installs it the next time ashikuOS opens. Nothing about you is sent. You can change this any time in System Settings > General.", 12, UI.Sub, FontWeights.Normal, 16);
+            var g = new Grid(); g.ColumnDefinitions.Add(new ColumnDefinition()); g.ColumnDefinitions.Add(new ColumnDefinition()); var no = Button("No", false, delegate { w.Close(); }); var yes = Button("Yes", true, delegate { Updates.Set(true); w.Close(); }); Grid.SetColumn(yes, 1); g.Children.Add(no); g.Children.Add(yes); sp.Children.Add(g);
+            w = Panel(sp, 320, true); return w;
+        }
         public static Window Ask(string title, string text, string yes, Action act)
         {
             Window w = null; var sp = new StackPanel { Margin = new Thickness(18, 20, 18, 16) };

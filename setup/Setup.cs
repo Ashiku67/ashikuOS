@@ -18,11 +18,11 @@ using Microsoft.Win32;
 
 // The installer. It carries the program and its fonts inside itself, installs for the current user only (no administrator
 // rights), and leaves a copy of itself behind as the uninstaller that Windows Settings > Apps opens.
-//   --silent  --to <folder>  --no-shortcuts  --no-start  --uninstall
+//   --update (keep shortcuts, open again afterwards)  --silent  --to <folder>  --no-shortcuts  --no-start  --uninstall
 static class Setup
 {
     const string Key = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\ashikuOS", Logo = "F1 M610,86 H800 C925,86 1000,766 1160,766 H962 C805,766 755,86 610,86 Z M80,517 L1187,282 L1150,470 Z M260,766 C405,766 460,86 602,86 H792 C650,86 590,766 446,766 Z M962,766 C1085,766 1110,500 1187,282 L1350,355 C1290,560 1240,766 1158,766 Z M1226,226 A80,80 0 1 1 1386,226 A80,80 0 1 1 1226,226 Z";
-    static readonly Assembly me = typeof(Setup).Assembly; static string to; static bool links = true, desk = true, login, start = true;
+    static readonly Assembly me = typeof(Setup).Assembly; static string to; static bool fresh = true, links = true, desk = true, login, start = true;
     static string Version { get { var v = me.GetName().Version; return v.Major + "." + v.Minor; } }
     static string Exe { get { return Path.Combine(to, "ashikuOS.exe"); } }
     static string Dir(Environment.SpecialFolder f) { return Environment.GetFolderPath(f); }
@@ -30,7 +30,7 @@ static class Setup
     [STAThread]
     static int Main(string[] a)
     {
-        bool gone = a.Contains("--uninstall"), quiet = a.Contains("--silent"); int i = Array.IndexOf(a, "--to"); links = !a.Contains("--no-shortcuts"); start = !a.Contains("--no-start");
+        bool gone = a.Contains("--uninstall"), quiet = a.Contains("--silent"); int i = Array.IndexOf(a, "--to"); fresh = !a.Contains("--update"); links = fresh && !a.Contains("--no-shortcuts"); start = !a.Contains("--no-start");
         to = i >= 0 && i + 1 < a.Length ? Path.GetFullPath(a[i + 1]) : gone ? Path.GetDirectoryName(me.Location) : Path.Combine(Dir(Environment.SpecialFolder.LocalApplicationData), @"Programs\ashikuOS");
         if (gone && !a.Contains("--moved"))
         {
@@ -38,6 +38,7 @@ static class Setup
             string t = Path.Combine(Path.GetTempPath(), "ashikuOS-uninstall-" + Guid.NewGuid().ToString("N").Substring(0, 8) + ".exe"); File.Copy(me.Location, t, true); Process.Start(new ProcessStartInfo(t, "--uninstall --moved --to \"" + to.TrimEnd('\\') + "\"" + (quiet ? " --silent" : "") + (links ? "" : " --no-shortcuts")) { UseShellExecute = false }); return 0;
         }
         if (quiet) try { if (gone) Remove(); else Install(delegate { }); return 0; } catch (Exception e) { Console.Error.WriteLine(e.Message); return 1; }
+        finally { /* an update opens ashikuOS again, also when it failed */ if (!fresh && File.Exists(Exe)) Process.Start(new ProcessStartInfo(Exe) { UseShellExecute = true, WorkingDirectory = to }); }
         var app = new Application(); app.Run(Ui(gone)); return 0;
     }
 
@@ -47,7 +48,7 @@ static class Setup
     {
         if (!File.Exists(Exe)) return; Run("--quit"); for (int i = 0; i < 60; i++) { try { using (File.Open(Exe, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) return; } catch (IOException) { Thread.Sleep(250); } } throw new IOException("ashikuOS is still running. Quit it and try again.");
     }
-    static void Unpack(string name, string file) { Directory.CreateDirectory(Path.GetDirectoryName(file)); using (var s = me.GetManifestResourceStream(name)) using (var o = File.Create(file)) s.CopyTo(o); }
+    static void Unpack(string name, string file) { Directory.CreateDirectory(Path.GetDirectoryName(file)); string part = file + ".new"; using (var s = me.GetManifestResourceStream(name)) using (var o = File.Create(part)) s.CopyTo(o); /* the old file goes only when the new one is complete */ File.Delete(file); File.Move(part, file); }
     static void Link(Environment.SpecialFolder where)
     {
         dynamic sh = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell")); dynamic k = sh.CreateShortcut(Path.Combine(Dir(where), "ashikuOS.lnk")); k.TargetPath = Exe; k.WorkingDirectory = to; k.Save();
@@ -63,6 +64,8 @@ static class Setup
             Link(Environment.SpecialFolder.Programs); if (desk) Link(Environment.SpecialFolder.DesktopDirectory); if (login) Link(Environment.SpecialFolder.Startup);
             using (var k = Registry.CurrentUser.CreateSubKey(Key)) { k.SetValue("DisplayName", "ashikuOS"); k.SetValue("DisplayVersion", Version); k.SetValue("Publisher", "Ashikul Islam"); k.SetValue("DisplayIcon", Exe); k.SetValue("InstallLocation", to); k.SetValue("URLInfoAbout", "https://github.com/Ashiku67/ashikuOS"); k.SetValue("UninstallString", "\"" + un + "\" --uninstall"); k.SetValue("QuietUninstallString", "\"" + un + "\" --uninstall --silent"); k.SetValue("NoModify", 1); k.SetValue("NoRepair", 1); k.SetValue("EstimatedSize", (int)(new DirectoryInfo(to).GetFiles("*", SearchOption.AllDirectories).Sum(z => z.Length) / 1024)); }
         }
+        // An update leaves shortcuts as the person has them; only the version in Windows Settings > Apps changes.
+        if (!fresh) using (var k = Registry.CurrentUser.OpenSubKey(Key, true)) if (k != null && string.Equals((k.GetValue("InstallLocation") as string ?? "").TrimEnd('\\'), to.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)) k.SetValue("DisplayVersion", Version);
         at(1);
     }
     static void Remove()

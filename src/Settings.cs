@@ -95,7 +95,9 @@ namespace AshikuOS
             try { using (var k = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion")) os = (int.Parse((string)k.GetValue("CurrentBuild")) >= 22000 ? "Windows 11 " : "Windows 10 ") + k.GetValue("DisplayVersion"); } catch { }
             Card(r, "About", "Name", Say(Environment.MachineName), "Chip", Say(cpu), "Memory", Say(Math.Round(new Sys.Mem().TotalGB) + " GB"), "System", Say(os), "ashikuOS", Say("Launcher " + App.Version));
             var rows = new List<object>(); foreach (var d in DriveInfo.GetDrives()) try { if (!d.IsReady || d.TotalSize == 0) continue; double f = 1 - d.AvailableFreeSpace / (double)d.TotalSize; var v = new StackPanel { Orientation = Orientation.Horizontal }; var bar = new Grid { Width = 170, Height = 9 }; bar.Children.Add(new Border { CornerRadius = new CornerRadius(4.5), Background = UI.B(UI.Dark ? "#505157" : "#E3E4E8") }); bar.Children.Add(new Border { CornerRadius = new CornerRadius(4.5), Background = UI.B(f > .9 ? "#FF3B30" : "#0A84FF"), Width = Math.Max(9, 170 * f), HorizontalAlignment = HorizontalAlignment.Left }); v.Children.Add(bar); var t = UI.T(Math.Round(d.AvailableFreeSpace / 1073741824.0) + " GB free", 12, UI.Sub); t.Width = 86; t.TextAlignment = TextAlignment.Right; v.Children.Add(t); rows.Add((d.VolumeLabel == "" ? "Local Disk" : d.VolumeLabel) + " (" + d.Name.TrimEnd('\\') + ")"); rows.Add(v); } catch { }
-            Card(r, "Storage", rows.ToArray()); Card(r, "More", "Light mode for slower computers", Flag("light", App.LightDefault, App.LightChanged), "Open ashikuOS at login", Switch(File.Exists(App.LoginLink), v => App.ToggleLogin()), "Software update", Link("ms-settings:windowsupdate"), "Date and time", Link("ms-settings:dateandtime"), "Language and region", Link("ms-settings:regionlanguage"), "Everything else in Windows Settings", Link("ms-settings:"));
+            string ready = Updates.Ready; var act = Button(ready != null ? "Update Now" : "Check Now", delegate { if (Updates.Busy) return; if (Updates.Ready != null) Updates.Install(); else Updates.Check(true); }); if (Updates.Built || Updates.Busy) { act.Opacity = .45; act.IsHitTestVisible = false; }
+            Card(r, "ashikuOS updates", "Update by itself", Switch(Updates.On, Updates.Set), Updates.Line, act, "What is new", Link(Updates.News)); Note(r, "Looks on GitHub once a day and installs the next time ashikuOS opens. Nothing about you is sent.");
+            Card(r, "Storage", rows.ToArray()); Card(r, "More", "Light mode for slower computers", Flag("light", App.LightDefault, App.LightChanged), "Open ashikuOS at login", Switch(File.Exists(App.LoginLink), v => App.ToggleLogin()), "Windows Update", Link("ms-settings:windowsupdate"), "Date and time", Link("ms-settings:dateandtime"), "Language and region", Link("ms-settings:regionlanguage"), "Everything else in Windows Settings", Link("ms-settings:"));
         }
         static void Look(StackPanel r)
         {
@@ -186,6 +188,7 @@ namespace AshikuOS
                 var b = new Border { Height = 30, CornerRadius = new CornerRadius(7), Background = on ? UI.Blue : Brushes.Transparent, Child = h }; UI.Click(b, delegate { Go(s.Name); }); side.Children.Add(b);
             }
         }
+        static void Fresh() { if (W == null || at != "General") return; double y = view.VerticalOffset; Go(at); view.UpdateLayout(); view.ScrollToVerticalOffset(y); }
         static void Go(string name) { at = name; head.Text = name; var s = secs.First(z => z != null && z.Name == name); var r = new StackPanel { Margin = new Thickness(22, 0, 22, 24) }; s.Make(r); view.Content = r; view.ScrollToTop(); Side(); }
 
         // Windows addresses that have a page of their own here.
@@ -204,7 +207,7 @@ namespace AshikuOS
             side = new StackPanel(); dp.Children.Add(new ScrollViewer { Content = side, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden });
             var main = new Grid(); Grid.SetColumn(main, 1); g.Children.Add(main); main.RowDefinitions.Add(new RowDefinition { Height = new GridLength(50) }); main.RowDefinitions.Add(new RowDefinition()); head = UI.T("", 16, UI.Text, FontWeights.Bold); head.Margin = new Thickness(24, 6, 0, 0); main.Children.Add(head);
             view = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Margin = new Thickness(0, 0, 2, 12) }; view.Resources.Add(typeof(System.Windows.Controls.Primitives.ScrollBar), FinderWin.BarStyle()); Grid.SetRow(view, 1); main.Children.Add(view); Go(pane);
-            W = Dialogs.Panel(g, 800, true); W.Title = "System Settings"; W.Topmost = false; W.Closed += delegate { W = null; };
+            W = Dialogs.Panel(g, 800, true); W.Title = "System Settings"; W.Topmost = false; W.Closed += delegate { W = null; Updates.Changed -= Fresh; }; Updates.Changed += Fresh;
         }
     }
 }

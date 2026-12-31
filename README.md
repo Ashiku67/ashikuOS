@@ -2,7 +2,7 @@
 
 Free and open source. A macOS-style desktop for Windows 10 and 11: menu bar, Dock, Finder, Preview, Launchpad, Spotlight, Control Center, Mission Control, System Settings and widgets. One small program, nothing else to install.
 
-**No account, no ads, no tracking. It collects no data and sends nothing anywhere.** [More on privacy](#privacy-and-safety)
+**No account, no ads, no tracking. It collects no data about you and sends none anywhere.** [More on privacy](#privacy-and-safety)
 
 ![Desktop](docs/desktop.png)
 
@@ -24,6 +24,7 @@ Free and open source. A macOS-style desktop for Windows 10 and 11: menu bar, Doc
 - **Text you can read.** Eight fonts, with size, thickness and spacing to your taste.
 - **Two screens or more.** A menu bar on each one. It stays out of the way of a full-screen film, also while you work on the other screen.
 - **Light on the computer.** Animations stop when a window covers them, and Light mode suits slower machines.
+- **Stays up to date by itself**, if you want it to.
 - **Easy to undo.** Your files and programs stay where they are. Quit, and the Windows taskbar, wallpaper and pointer are back.
 
 ## What it does not do
@@ -34,13 +35,13 @@ Free and open source. A macOS-style desktop for Windows 10 and 11: menu bar, Doc
 - Windows does not let it touch programs that run as administrator, so those keep their Windows title bar.
 - The password box on the sign-in screen belongs to Windows and stays as it is.
 - With two screens at different scales (say 100% and 150%), the buttons may be off in size or place.
-- It does not update itself. New versions are on the [releases page](https://github.com/Ashiku67/ashikuOS/releases/latest).
 
 ## Privacy and safety
 
-- **Nothing is collected and nothing is sent.** There is no code in ashikuOS that uploads or downloads anything: no analytics, no crash reports, no update check.
+- **Nothing about you is collected or sent.** No analytics, no crash reports, no account.
+- **Updates are your choice.** ashikuOS asks once. If you say yes, it reads the public release page on GitHub once a day and downloads the new installer from there. As with any website, GitHub sees your internet address when that happens. A file that does not match the fingerprint GitHub gives for it is thrown away. If you say no, it never looks by itself.
 - **Your settings stay with you**, in the `data` folder next to the program, together with your note, your picture and an error log. Delete the folder and they are gone.
-- **The internet is used only when you ask for it.** "Search the web" in Spotlight opens Google in your browser, and the links in About open their page.
+- **Otherwise the internet is used only when you ask for it.** "Search the web" in Spotlight opens Google in your browser, and the links in About open their page.
 - **What it looks at, and why.** It listens for Alt+Tab and Win+Tab to show its own switcher; other keys pass by and are never stored. It looks at the title row of windows to place the buttons, and takes a picture of a window or the screen for effects such as glass and genie. Those stay in memory and are never saved.
 - **No administrator rights** to install or use. One optional switch, "Clean page, like a Mac" for the sign-in screen, asks for them once, because it counts for everyone on the computer.
 - **Check it yourself.** All the code is here, and you can build the program on your own computer with one command.
@@ -53,6 +54,8 @@ Free and open source. A macOS-style desktop for Windows 10 and 11: menu bar, Doc
 Prefer no installer? The zip on the same page holds the same program: unpack it and run `ashikuOS.exe`.
 
 The program is not signed, so Windows may show "Windows protected your PC". Choose **More info > Run anyway**, or build it yourself as described below.
+
+**Updates:** say yes when ashikuOS asks, or switch on "Update by itself" in System Settings > General. A new version is installed the next time ashikuOS opens, or at once with **Update Now**. Your settings stay. Versions up to 2.7 cannot do this yet: install the latest one by hand once.
 
 To remove it, first switch off both options in System Settings > Lock Screen if you used them, so that Windows gets its own back. Then use Windows Settings > Apps, or run `Uninstall.exe` in `%LOCALAPPDATA%\Programs\ashikuOS`.
 
