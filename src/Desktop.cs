@@ -23,8 +23,8 @@ namespace AshikuOS
         public static readonly string[] Names = { "Solar System", "Circuit", "Orbit", "Code", "Interface", "Bezier", "Silk", "Lake", "Morning", "Sunset", "Dunes", "Glow", "Ribbon", "Hearts", "Blossom", "Together", "Rain", "Moon Cat", "Ducks", "Floating", "Mist", "Tide", "Dusk", "Dawn", "Windows" };
         // Photographs that come with Windows 11, read from where Windows keeps them.
         static readonly Dictionary<string, string> photo = new Dictionary<string, string> { { "Lake", @"ThemeC\img29.jpg" }, { "Morning", @"ThemeC\img28.jpg" }, { "Sunset", @"ThemeC\img30.jpg" }, { "Dunes", @"ThemeC\img31.jpg" }, { "Glow", @"ThemeA\img20.jpg" }, { "Ribbon", @"ThemeB\img26.jpg" } };
-        static string FileOf(string n) { string p; if (n == "Mine") return Conf.Get("wallfile", ""); if (n == "Windows") return N.Wallpaper(); return photo.TryGetValue(n, out p) ? System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), @"Web\Wallpaper", p) : null; }
-        static bool Has(string n) { string f = FileOf(n); return f == null ? pal.ContainsKey(n) || Scenes.Has(n) : File.Exists(f); }
+        static string FileOf(string n) { string p; if (n.StartsWith("Mine:")) return n.Substring(5); if (n == "Mine") return Conf.Get("wallfile", ""); if (n == "Windows") return N.Wallpaper(); return photo.TryGetValue(n, out p) ? System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), @"Web\Wallpaper", p) : null; }
+        public static bool Has(string n) { string f = FileOf(n); return f == null ? pal.ContainsKey(n) || Scenes.Has(n) : File.Exists(f); }
         public static string Current { get { string c = Conf.Get("wall", "Lake"); return c == "Windows" || Has(c) ? c : "Tide"; } }
         public static IEnumerable<string> All() { return Names.Concat(new[] { "Mine" }).Where(Has); }
         static BitmapSource Read(string f, int w) { try { var b = new BitmapImage(); b.BeginInit(); b.CacheOption = BitmapCacheOption.OnLoad; b.CreateOptions = BitmapCreateOptions.IgnoreImageCache; b.DecodePixelWidth = w; b.UriSource = new Uri(f); b.EndInit(); b.Freeze(); return b; } catch { return null; } }
@@ -79,7 +79,7 @@ namespace AshikuOS
         static bool Moves { get { return Conf.Get("motion", "1") == "1" && !App.Light && !App.Test; } }
         public void Paper()
         {
-            string n = Moves && Scenes.Has(Wallpapers.Current) ? Wallpapers.Current : ""; if (n != scene) { scene = n; if (live != null) { live.End(); cv.Children.Remove(live.View); live = null; } if (n == "") Scenes.Live.Forget(); if (n != "") { live = new Scenes.Live(n, new Rect(scr.Bounds.Left / App.S, scr.Bounds.Top / App.S, w, h)); cv.Children.Insert(1, live.View); live.Go(true); } } wall.Source = live == null ? UI.WallFull : null;
+            string mine = Displays.Wall(scr), n = Moves && Scenes.Has(mine) ? mine : ""; if (n != scene) { scene = n; if (live != null) { live.End(); cv.Children.Remove(live.View); live = null; } if (n == "") Scenes.Live.Forget(); if (n != "") { live = new Scenes.Live(n, new Rect(scr.Bounds.Left / App.S, scr.Bounds.Top / App.S, w, h)); cv.Children.Insert(1, live.View); live.Go(true); } } wall.Source = live == null ? UI.On(scr).Full : null;
         }
         // Pauses a moving wallpaper while one window hides nearly all of it.
         public void Watch(List<Win> open)

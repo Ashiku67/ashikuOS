@@ -12,16 +12,19 @@ namespace AshikuOS
         static readonly double[] Way = { 215, 300, 390, 480, 690, 860, 1020, 1175 }, Big = { 13, 20, 22, 17, 50, 38, 29, 28 }, Lap = { 46, 68, 92, 122, 172, 220, 266, 312 }, Start = { .60, .08, .36, .86, .44, .90, .16, .70 };
         static readonly string[] Air = { "#EBCCA8", "#FFDB8F", "#6FB4FF", "#FF9A66", "#FFCC94", "#FFD18A", "#A6F0FA", "#5C93FF" };
 
+        // A see-through colour. PushOpacity would give the same picture, but needs a layer of the full size for every single speck.
+        static Brush Faint(string c, double a) { var q = Icons.C(c); var b = new SolidColorBrush(Color.FromArgb((byte)(255 * a), q.R, q.G, q.B)); b.Freeze(); return b; }
+
         static List<Thing> Solar()
         {
             var l = new List<Thing> { new Thing { Draw = d =>
             {
                 d.DrawRectangle(G(70, "#05060F", "#04040B", "#090617"), null, Wide); d.DrawEllipse(Glow("#5A4A22B8"), null, new Point(620, 800), 760, 420); d.DrawEllipse(Glow("#40702A90"), null, new Point(860, 760), 420, 260); d.DrawEllipse(Glow("#38224FC0"), null, new Point(1560, 250), 720, 380); d.DrawEllipse(Glow("#30A03A50"), null, new Point(1380, 860), 560, 280);
-                Stars(d, 8, 330, 1150, "#DDE6FF"); var r = new Random(5); for (int i = 0; i < 520; i++) { double u = r.NextDouble(), w = (r.NextDouble() + r.NextDouble() + r.NextDouble() - 1.5) * 150; d.PushOpacity(.12 + .5 * r.NextDouble()); Dot(d, B(i % 3 == 0 ? "#FFE3C0" : "#BFD0FF"), -60 + u * 2040, 330 - 300 * u + 90 * Math.Sin(u * 3) + w, .5 + .7 * r.NextDouble()); d.Pop(); }
+                Stars(d, 8, 330, 1150, "#DDE6FF"); var r = new Random(5); for (int i = 0; i < 520; i++) { double u = r.NextDouble(), w = (r.NextDouble() + r.NextDouble() + r.NextDouble() - 1.5) * 150; var c = Faint(i % 3 == 0 ? "#FFE3C0" : "#BFD0FF", .12 + .5 * r.NextDouble()); Dot(d, c, -60 + u * 2040, 330 - 300 * u + 90 * Math.Sin(u * 3) + w, .5 + .7 * r.NextDouble()); }
             } } };
             for (int i = 0; i < 12; i++) { var r = new Random(60 + i); l.Add(new Thing { X = 60 + r.NextDouble() * 1800, Y = 50 + r.NextDouble() * 900, Move = "twinkle", Secs = 3 + r.NextDouble() * 4, Delay = r.NextDouble() * 5, Draw = d => Star(d, 1.5) }); }
             l.Add(new Thing { X = Sun.X, Y = Sun.Y, Depth = 8, Draw = d => { foreach (double q in Way) d.DrawEllipse(null, P("#34A9B8FF", 1.1), new Point(), q, q * Lean); } });
-            l.Add(new Thing { X = Sun.X, Y = Sun.Y, Depth = 8, Move = "wake", Secs = 620, Draw = d => { var r = new Random(12); for (int i = 0; i < 900; i++) { double a = r.NextDouble() * Math.PI * 2, q = 583 + (r.NextDouble() + r.NextDouble() + r.NextDouble() - 1.5) * 44, s = r.NextDouble(); d.PushOpacity(.2 + .6 * r.NextDouble()); d.DrawEllipse(B(i % 3 == 0 ? "#FFD9B0" : "#A8B2D8"), null, new Point(Math.Cos(a) * q, Math.Sin(a) * q), .7 + 1.3 * s * s, (.7 + 1.3 * s * s) / Lean * .8); d.Pop(); } } });
+            l.Add(new Thing { X = Sun.X, Y = Sun.Y, Depth = 8, Move = "wake", Secs = 620, Draw = d => { var r = new Random(12); for (int i = 0; i < 900; i++) { double a = r.NextDouble() * Math.PI * 2, q = 583 + (r.NextDouble() + r.NextDouble() + r.NextDouble() - 1.5) * 44, s = r.NextDouble(); d.DrawEllipse(Faint(i % 3 == 0 ? "#FFD9B0" : "#A8B2D8", .2 + .6 * r.NextDouble()), null, new Point(Math.Cos(a) * q, Math.Sin(a) * q), .7 + 1.3 * s * s, (.7 + 1.3 * s * s) / Lean * .8); } } });
             // The bright trail behind each planet.
             for (int i = 0; i < 8; i++) { int k = i; l.Add(new Thing { X = Sun.X, Y = Sun.Y, Depth = 8, Move = "wake", Secs = Lap[i], Delay = Lap[i] * Start[i], Draw = d => { var c = Icons.C(Air[k]); int n = 56; for (int j = 0; j < n; j++) { double a = -j * 62.0 / n * Math.PI / 180, b = -(j + 1.1) * 62.0 / n * Math.PI / 180, f = 1 - j / (double)n; d.DrawLine(new Pen(new SolidColorBrush(Color.FromArgb((byte)(200 * f * f), c.R, c.G, c.B)), 1.4 + 1.6 * f), new Point(Math.Cos(a) * Way[k], Math.Sin(a) * Way[k]), new Point(Math.Cos(b) * Way[k], Math.Sin(b) * Way[k])); } } }); }
             l.Add(new Thing { X = Sun.X, Y = Sun.Y, Depth = 8, Draw = d => { Dot(d, Glow("#B8FF7A1E"), 0, 0, 250); Dot(d, Glow("#FFFFA83C"), 0, 0, 120); Star2(d); } });

@@ -35,7 +35,7 @@ namespace AshikuOS
         {
             var g = new StreamGeometry(); using (var c = g.Open()) { c.BeginFigure(new Point(-90, H + 90), true, true); for (int x = -90; x <= W + 90; x += 10) { double u = x / W; c.LineTo(new Point(x, y - amp * (.55 * Math.Sin(u * freq + phase) + .3 * Math.Sin(u * freq * 2.3 + phase * 1.9) + rough * (.12 * Math.Sin(u * freq * 7.1 + phase * 3) + .07 * Math.Sin(u * freq * 13.7 + phase * 5)))), true, true); } c.LineTo(new Point(W + 90, H + 90), true, true); } g.Freeze(); return g;
         }
-        static void Stars(DrawingContext d, int seed, int n, double low, string col) { var r = new Random(seed); for (int i = 0; i < n; i++) { double s = r.NextDouble(); d.PushOpacity(.35 + .6 * r.NextDouble()); Dot(d, B(col), r.NextDouble() * (W + 160) - 80, Math.Pow(r.NextDouble(), 1.3) * low - 30, .7 + 1.5 * s * s); d.Pop(); } }
+        static void Stars(DrawingContext d, int seed, int n, double low, string col) { var r = new Random(seed); for (int i = 0; i < n; i++) { double s = r.NextDouble(); var c = Faint(col, .35 + .6 * r.NextDouble()); Dot(d, c, r.NextDouble() * (W + 160) - 80, Math.Pow(r.NextDouble(), 1.3) * low - 30, .7 + 1.5 * s * s); } }
         static void Star(DrawingContext d, double r) { Dot(d, Glow("#90FFFFFF"), 0, 0, r * 4); Dot(d, Brushes.White, 0, 0, r); }
 
         static void Puffy(DrawingContext d, double k, string a, string b, string c)
@@ -135,7 +135,7 @@ namespace AshikuOS
             public readonly Canvas View = new Canvas { IsHitTestVisible = false }; readonly List<KeyValuePair<double, TranslateTransform>> deep = new List<KeyValuePair<double, TranslateTransform>>(); readonly ParallelTimeline all = new ParallelTimeline(); readonly List<Action<AnimationClock>> to = new List<Action<AnimationClock>>(); ClockGroup clock; DispatcherTimer eye; double mx, my; bool on; readonly Rect at;
             // The drawn parts, shared by every screen of the same size.
             static readonly Dictionary<string, BitmapSource> parts = new Dictionary<string, BitmapSource>(); static string holds = "";
-            public static void Forget() { parts.Clear(); holds = ""; }
+            public static void Forget() { parts.Clear(); holds = ""; } public static int Megabytes { get { return (int)(parts.Values.Sum(b => b.PixelWidth * (long)b.PixelHeight * 4) >> 20); } }
             public Live(string name, Rect screen)
             {
                 if (holds != name) { Forget(); holds = name; } int no = 0;

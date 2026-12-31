@@ -37,6 +37,10 @@ namespace AshikuOS
         public static Brush Line { get { return B(Dark ? "#30FFFFFF" : "#22000000"); } }
 
         public static BitmapSource Wall, WallBlur, WallFull; public static bool TopIsLight;
+        // What one screen shows: the whole wallpaper, the blurred copy that glass is made of, and whether its top is light.
+        public class Sheet { public BitmapSource Half, Blur, Full; public bool Light; }
+        static Sheet mainSheet; static readonly Dictionary<string, Sheet> others = new Dictionary<string, Sheet>();
+        public static Sheet On(System.Windows.Forms.Screen s) { string n = Displays.Wall(s); if (s.Primary || n == Wallpapers.Current) return mainSheet; Sheet z; if (!others.TryGetValue(n, out z)) others[n] = z = Make(n); return z; }
         public static double PW { get { return SystemParameters.PrimaryScreenWidth; } }
         public static double PH { get { return SystemParameters.PrimaryScreenHeight; } }
 
@@ -53,9 +57,10 @@ namespace AshikuOS
             return new TextBlock { Text = ((char)code).ToString(), FontFamily = Sym, FontSize = size, Foreground = b, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
         }
 
-        public static void LoadWall()
+        public static void LoadWall() { others.Clear(); mainSheet = Make(Wallpapers.Current); Wall = mainSheet.Half; WallBlur = mainSheet.Blur; WallFull = mainSheet.Full; TopIsLight = mainSheet.Light; }
+        static Sheet Make(string name)
         {
-            int w = (int)(PW / 2), h = (int)(PH / 2); BitmapSource src = Wallpapers.Current == "Windows" ? null : Wallpapers.Paint(Wallpapers.Current, (int)(PW * App.S), (int)(PH * App.S));
+            int w = (int)(PW / 2), h = (int)(PH / 2); BitmapSource src = name == "Windows" ? null : Wallpapers.Paint(name, (int)(PW * App.S), (int)(PH * App.S));
             foreach (string p in new[] { N.Wallpaper(), System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), @"Microsoft\Windows\Themes\TranscodedWallpaper") })
             {
                 if (src != null) break; if (string.IsNullOrEmpty(p) || !File.Exists(p)) continue;
@@ -65,16 +70,16 @@ namespace AshikuOS
                 }
                 catch { }
             }
-            WallFull = src; var v = new DrawingVisual(); RenderOptions.SetBitmapScalingMode(v, BitmapScalingMode.HighQuality);
+            var v = new DrawingVisual(); RenderOptions.SetBitmapScalingMode(v, BitmapScalingMode.HighQuality);
             using (var d = v.RenderOpen())
             {
                 d.DrawRectangle(new LinearGradientBrush(Icons.C("#2B5FA8"), Icons.C("#1A2B52"), 60), null, new Rect(0, 0, w, h));
                 if (src != null) { double k = Math.Max(w / (double)src.PixelWidth, h / (double)src.PixelHeight), iw = src.PixelWidth * k, ih = src.PixelHeight * k; d.DrawImage(src, new Rect((w - iw) / 2, (h - ih) / 2, iw, ih)); }
             }
-            var r = new RenderTargetBitmap(w, h, 96, 96, PixelFormats.Pbgra32); r.Render(v); r.Freeze(); Wall = r; if (WallFull == null) WallFull = r; WallBlur = Blur(r, w / 2, h / 2, 9);
-            int bw = WallBlur.PixelWidth, bh = Math.Max(1, WallBlur.PixelHeight / 36); var px = new byte[bw * bh * 4]; WallBlur.CopyPixels(new Int32Rect(0, 0, bw, bh), px, bw * 4, 0);
+            var r = new RenderTargetBitmap(w, h, 96, 96, PixelFormats.Pbgra32); r.Render(v); r.Freeze(); var blur = Blur(r, w / 2, h / 2, 9);
+            int bw = blur.PixelWidth, bh = Math.Max(1, blur.PixelHeight / 36); var px = new byte[bw * bh * 4]; blur.CopyPixels(new Int32Rect(0, 0, bw, bh), px, bw * 4, 0);
             double s = 0; for (int i = 0; i < px.Length; i += 4) s += .114 * px[i] + .587 * px[i + 1] + .299 * px[i + 2];
-            TopIsLight = s / (bw * bh) > 150;
+            return new Sheet { Half = r, Full = src ?? r, Blur = blur, Light = s / (bw * bh) > 150 };
         }
 
         public static BitmapSource Blur(BitmapSource b, int w, int h, double radius)
@@ -92,7 +97,8 @@ namespace AshikuOS
         // Wallpaper glass for a rectangle given in screen units.
         public static ImageBrush WallGlass(double x, double y, double w, double h)
         {
-            return new ImageBrush(WallBlur) { Stretch = Stretch.Fill, ViewboxUnits = BrushMappingMode.RelativeToBoundingBox, Viewbox = new Rect(x / PW, y / PH, w / PW, h / PH) };
+            var sc = Displays.Primary; var a = new Rect(0, 0, PW, PH); if (!a.Contains(new Point(x + w / 2, y + h / 2))) foreach (var z in System.Windows.Forms.Screen.AllScreens) { var q = Displays.Area(z); if (q.Contains(new Point(x + w / 2, y + h / 2))) { sc = z; a = q; } }
+            return new ImageBrush(On(sc).Blur) { Stretch = Stretch.Fill, ViewboxUnits = BrushMappingMode.RelativeToBoundingBox, Viewbox = new Rect((x - a.X) / a.Width, (y - a.Y) / a.Height, w / a.Width, h / a.Height) };
         }
 
         // Glass made from what is really on screen behind the panel.

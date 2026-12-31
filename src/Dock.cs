@@ -13,7 +13,7 @@ namespace AshikuOS
 {
     class DockItem
     {
-        public AppInfo App; public bool Sep, Fixed, Pinned, Recent; public IntPtr Min; public FrameworkElement El; public Ellipse Dot;
+        public AppInfo App; public bool Sep, Fixed, Pinned, Recent; public IntPtr Min; public FrameworkElement El; public Ellipse Dot; public Border Badge; public int Count;
         public List<Win> Wins = new List<Win>(); public double X, Size, Grow = 1; public ImageSource Small; public bool Gone; public DateTime Bounce = DateTime.MinValue, Made = DateTime.Now;
     }
 
@@ -22,9 +22,9 @@ namespace AshikuOS
         const double Gap = 8, Pad = 9, Bottom = 6, WinH = 230;
         public readonly Window W; readonly Canvas cv = new Canvas(); readonly Border shelf, tint, sheen, tip; readonly TextBlock tipText;
         public List<DockItem> Items = new List<DockItem>(); readonly DockItem launchpad, trash;
-        string pos = "bottom"; bool hides; double slide, slideGoal, size0; System.Windows.Threading.DispatcherTimer edge; ImageSource glass; Rect glassAt; DockItem sizing;
+        string pos = "bottom"; Rect A; System.Windows.Forms.Screen scr; bool hides; double slide, slideGoal, size0; System.Windows.Threading.DispatcherTimer edge; ImageSource glass; Rect glassAt; DockItem sizing;
         bool Hz { get { return pos == "bottom"; } }
-        double ML { get { return Hz ? UI.PW : UI.PH - MenuBar.H; } }
+        double ML { get { return Hz ? A.Width : A.Height - MenuBar.H; } }
         double Main(Point p) { return Hz ? p.X : p.Y; }
         double Cross(Point p) { return Hz ? WinH - p.Y : pos == "left" ? p.X : WinH - p.X; }
         public bool Hides { get { return hides; } }
@@ -53,7 +53,7 @@ namespace AshikuOS
         {
             tint.Background = UI.DockTint; sheen.Background = UI.Sheen; sheen.BorderBrush = UI.Rim;
             tip.Background = UI.B(UI.Dark ? "#F02C2D33" : "#F5F7F7F9"); tip.BorderBrush = UI.Line; tipText.Foreground = UI.Text; tipText.FontFamily = UI.Font; tipText.FontSize = UI.Size(13);
-            glass = UI.WallBlur; glassAt = new Rect(0, 0, UI.PW, UI.PH); shelf.Background = new ImageBrush(glass) { Stretch = Stretch.Fill };
+            glass = UI.On(scr).Blur; glassAt = A; shelf.Background = new ImageBrush(glass) { Stretch = Stretch.Fill };
             foreach (var i in Items) { if (i.Dot != null) i.Dot.Fill = UI.B(UI.Dark ? "#E6FFFFFF" : "#CC1D1D1F"); if (i.Sep) ((Rectangle)i.El).Fill = UI.B(UI.Dark ? "#50FFFFFF" : "#40000000"); }
             Start();
         }
@@ -66,6 +66,7 @@ namespace AshikuOS
                 if (i.Min == IntPtr.Zero) Apps.Icon(i.App, true);
                 var im = new Image { Source = i.App.Icon, Stretch = Stretch.Uniform }; RenderOptions.SetBitmapScalingMode(im, BitmapScalingMode.HighQuality); i.El = im;
                 i.Dot = new Ellipse { Width = 4, Height = 4, Fill = UI.B(UI.Dark ? "#E6FFFFFF" : "#CC1D1D1F"), Visibility = Visibility.Hidden, IsHitTestVisible = false }; cv.Children.Add(i.Dot);
+                i.Badge = new Border { Background = UI.B("#FF3B30"), IsHitTestVisible = false, Visibility = Visibility.Collapsed, Child = new TextBlock { Foreground = Brushes.White, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } }; Panel.SetZIndex(i.Badge, 5); cv.Children.Add(i.Badge);
             }
             cv.Children.Add(i.El);
         }
@@ -79,7 +80,7 @@ namespace AshikuOS
                 foreach (string n in new[] { "Google Chrome", "Microsoft Edge", "Firefox", "Outlook", "Mail", "Calendar", "Photos", "WhatsApp", "Claude", "Visual Studio Code", "Terminal", "Notepad", "Calculator", "Microsoft Store", "Settings" })
                 { var a = Apps.All.Where(x => string.Equals(x.Name, n, StringComparison.OrdinalIgnoreCase)).OrderBy(x => x.Id.Contains("!") ? 0 : 1).FirstOrDefault(); if (a != null) ids.Add(a.Id); }
             }
-            foreach (var i in Items) { cv.Children.Remove(i.El); if (i.Dot != null) cv.Children.Remove(i.Dot); }
+            foreach (var i in Items) { cv.Children.Remove(i.El); if (i.Dot != null) cv.Children.Remove(i.Dot); if (i.Badge != null) cv.Children.Remove(i.Badge); }
             Items.Clear(); Items.Add(new DockItem { App = Apps.Finder, Fixed = true }); Items.Add(launchpad);
             foreach (string id in ids) { var a = Apps.ById(id); if (a != null && !Items.Any(z => z.App == a)) Items.Add(new DockItem { App = a, Pinned = true }); }
             Items.Add(new DockItem { Sep = true, Fixed = true }); Items.Add(trash); foreach (var i in Items) Build(i); Fit(); Start();
@@ -92,8 +93,9 @@ namespace AshikuOS
 
         public void Configure()
         {
-            pos = Conf.Get("pos", "bottom"); hides = Conf.Get("autohide", "0") == "1"; W.Width = Hz ? UI.PW : WinH; W.Height = Hz ? WinH : ML; UI.Place(W, pos == "right" ? UI.PW - WinH : 0, Hz ? UI.PH - WinH : MenuBar.H);
-            if (!hides) { slideGoal = 0; if (glass != UI.WallBlur) { glass = UI.WallBlur; glassAt = new Rect(0, 0, UI.PW, UI.PH); shelf.Background = new ImageBrush(glass) { Stretch = Stretch.Fill }; } }
+            scr = Displays.Dock; bool other = A != Displays.Area(scr); A = Displays.Area(scr); pos = Conf.Get("pos", "bottom"); hides = Conf.Get("autohide", "0") == "1"; W.Width = Hz ? A.Width : WinH; W.Height = Hz ? WinH : ML; UI.Place(W, A.X + (pos == "right" ? A.Width - WinH : 0), A.Y + (Hz ? A.Height - WinH : MenuBar.H));
+            if (other && hides) { glass = UI.On(scr).Blur; glassAt = A; shelf.Background = new ImageBrush(glass) { Stretch = Stretch.Fill }; }
+            if (!hides) { slideGoal = 0; if (glass != UI.On(scr).Blur || glassAt != A) { glass = UI.On(scr).Blur; glassAt = A; shelf.Background = new ImageBrush(glass) { Stretch = Stretch.Fill }; } }
             if (hides && edge == null) { edge = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(60) }; edge.Tick += delegate { EdgeCheck(); }; edge.Start(); } else if (!hides && edge != null) { edge.Stop(); edge = null; }
             if (Conf.Get("recents", "1") != "1") foreach (var i in Items) i.Recent = false;
             Fit(); Start();
@@ -102,9 +104,9 @@ namespace AshikuOS
         // Auto-hide: slide in when the pointer touches the edge, slide away once it leaves.
         void EdgeCheck()
         {
-            POINT c; N.GetCursorPos(out c); var p = new Point(c.X / AshikuOS.App.S, c.Y / AshikuOS.App.S); bool inScreen = p.X >= 0 && p.X < UI.PW && p.Y >= 0 && p.Y < UI.PH; double dist = !inScreen ? 9999 : Hz ? UI.PH - p.Y : pos == "left" ? p.X : UI.PW - p.X;
+            POINT c; N.GetCursorPos(out c); var p = new Point(c.X / AshikuOS.App.S, c.Y / AshikuOS.App.S); bool inScreen = p.X >= A.X && p.X < A.Right && p.Y >= A.Y && p.Y < A.Bottom; double dist = !inScreen ? 9999 : Hz ? A.Bottom - p.Y : pos == "left" ? p.X - A.X : A.Right - p.X;
             bool want = slideGoal > .5 ? dist <= 1.5 : dist < baseSize + 34 || over || menuOpen || drag != null; double goal = want ? 0 : 1; if (goal == slideGoal) return;
-            if (want && slide > .95) { var r = new Rect(((Point)W.Tag).X, ((Point)W.Tag).Y, W.Width, W.Height); var b = UI.LiveGlass(r.X, r.Y, r.Width, r.Height) as ImageBrush; if (b != null) { glass = b.ImageSource; glassAt = b.ViewboxUnits == BrushMappingMode.RelativeToBoundingBox && b.Viewbox.Width < 1 ? new Rect(0, 0, UI.PW, UI.PH) : r; shelf.Background = new ImageBrush(glass) { Stretch = Stretch.Fill }; } }
+            if (want && slide > .95) { var r = new Rect(((Point)W.Tag).X, ((Point)W.Tag).Y, W.Width, W.Height); var b = UI.LiveGlass(r.X, r.Y, r.Width, r.Height) as ImageBrush; if (b != null) { glass = b.ImageSource; glassAt = b.ViewboxUnits == BrushMappingMode.RelativeToBoundingBox && b.Viewbox.Width < 1 ? A : r; shelf.Background = new ImageBrush(glass) { Stretch = Stretch.Fill }; } }
             slideGoal = goal; Start();
         }
         public void Redraw(AppInfo a) { foreach (var i in Items) if (i.App == a && i.El is Image) { i.Small = null; ((Image)i.El).Source = a.Icon; quick = false; } Start(); }
@@ -119,19 +121,20 @@ namespace AshikuOS
                 var a = Apps.Of(h); if (a != null && a.Icon == null) Apps.Icon(a); var pic = Icons.Draw(delegate(DrawingContext d) { double k = Math.Min(116.0 / s.B.PixelWidth, 92.0 / s.B.PixelHeight), w = s.B.PixelWidth * k, t = s.B.PixelHeight * k; var r = new Rect(64 - w / 2, 62 - t / 2, w, t); d.PushClip(new RectangleGeometry(r, 5, 5)); d.DrawImage(s.B, r); d.Pop(); d.DrawRoundedRectangle(null, new Pen(UI.B("#40000000"), 1), r, 5, 5); if (a != null && a.Icon != null) d.DrawImage(a.Icon, new Rect(80, 78, 46, 46)); }, 192);
                 i = new DockItem { Min = h, Grow = 0, App = new AppInfo { Id = "min:" + h, Name = N.Text(h), Icon = pic, Special = true } }; Items.Insert(Items.Count - 1, i); Build(i); Fit(); Start();
             }
-            Func<DockItem, double> fw = z => z.Gone ? 0 : z.Sep ? 14 : baseSize + Gap; double x = (ML - Items.Sum(fw)) / 2; foreach (var z in Items) { if (z == i) break; x += fw(z); } return new Point(x + fw(i) / 2, UI.PH - Bottom - baseSize * .6);
+            Func<DockItem, double> fw = z => z.Gone ? 0 : z.Sep ? 14 : baseSize + Gap; double x = (ML - Items.Sum(fw)) / 2; foreach (var z in Items) { if (z == i) break; x += fw(z); } return new Point(A.X + x + fw(i) / 2, A.Bottom - Bottom - baseSize * .6);
         }
 
         void DockMenu()
         {
             Action<string, string> set = (k, v) => { Conf.Set(k, v); AshikuOS.App.DockChanged(); }; bool mg = Conf.Get("magnify", "1") == "1"; var m = new List<MItem> { new MItem(hides ? "Turn Hiding Off" : "Turn Hiding On", "", delegate { set("autohide", hides ? "0" : "1"); }), new MItem(mg ? "Turn Magnification Off" : "Turn Magnification On", "", delegate { set("magnify", mg ? "0" : "1"); }), MItem.S };
             foreach (string s in new[] { "left", "bottom", "right" }) { string q = s; m.Add(new MItem("Position on " + char.ToUpper(s[0]) + s.Substring(1), "", delegate { set("pos", q); }) { Check = pos == s }); }
+            var ds = Displays.All; if (ds.Count > 1) { m.Add(MItem.S); for (int k = 0; k < ds.Count; k++) { var z = ds[k]; m.Add(new MItem("Show on Display " + (k + 1), "", delegate { Displays.PutDock(z); }) { Check = z.DeviceName == scr.DeviceName }); } }
             m.Add(MItem.S); m.Add(new MItem("Dock Settings…", "", delegate { SettingsWin.Open(); })); Popup(m, mx, baseSize);
         }
         void Popup(List<MItem> m, double at, double sz)
         {
             menuOpen = true; tip.Visibility = Visibility.Hidden; var p = Pop.Menu(m); p.Closed = delegate { menuOpen = false; over = cv.IsMouseOver; Start(); }; double off = Bottom + 22 + Math.Max(sz, baseSize) + 4;
-            if (Hz) p.ShowAt(at, UI.PH - off, true, true); else if (pos == "left") p.ShowAt(off, at + MenuBar.H - 20); else p.ShowAt(UI.PW - off, at + MenuBar.H - 20, false, false, true);
+            if (Hz) p.ShowAt(A.X + at, A.Bottom - off, true, true); else if (pos == "left") p.ShowAt(A.X + off, A.Y + at + MenuBar.H - 20); else p.ShowAt(A.Right - off, A.Y + at + MenuBar.H - 20, false, false, true);
         }
 
         public void Update(List<Win> wins)
@@ -148,7 +151,12 @@ namespace AshikuOS
             if (Conf.Get("recents", "1") == "1") { foreach (var i in Items) if (!i.Fixed && i.Wins.Count > 0) i.Recent = !i.Pinned && !i.App.Id.StartsWith("hwnd:"); var rc = Items.Where(i => i.Recent && i.Wins.Count == 0).ToList(); for (int k = 0; k < rc.Count - 3; k++) rc[k].Recent = false; }
             foreach (var i in Items.Where(i => !i.Gone && i.Min == IntPtr.Zero && !i.Fixed && !i.Pinned && !i.Recent && i.Wins.Count == 0).ToList()) { i.Gone = true; ch = true; }
             foreach (var i in Items) if (i.Dot != null) { i.Dot.Visibility = i.Wins.Count > 0 && Conf.Get("dots", "1") == "1" ? Visibility.Visible : Visibility.Hidden; if (i.Wins.Count > 0 && (DateTime.Now - i.Bounce).TotalSeconds > .7) i.Bounce = DateTime.MinValue; }
-            if (ch) { Fit(); Start(); }
+            if (ch) { Fit(); Start(); } Mark();
+        }
+        // The red bubbles with how much is waiting.
+        public void Mark()
+        {
+            var c = Notes.Counts(Items); bool ch = false; foreach (var i in Items) { if (i.Badge == null) continue; int k; if (i.Fixed || i.Min != IntPtr.Zero || !c.TryGetValue(i.App, out k)) k = 0; if (k == i.Count) continue; i.Count = k; ch = true; ((TextBlock)i.Badge.Child).Text = k < 0 ? "" : k > 999 ? "999+" : k.ToString(); i.Badge.Visibility = k == 0 ? Visibility.Collapsed : Visibility.Visible; } if (ch) Start();
         }
 
         double SlotW(DockItem i) { return i.Sep ? 14 : (baseSize + Gap) * i.Grow; }
@@ -226,7 +234,7 @@ namespace AshikuOS
         void Frame(object s, EventArgs e)
         {
             double dt = clock.IsRunning ? Math.Min(.05, clock.Elapsed.TotalSeconds) : .016; clock.Restart(); double goal = over || menuOpen ? 1 : 0; mag += (goal - mag) * (1 - Math.Exp(-dt * 17)); bool grew = false;
-            foreach (var i in Items.ToList()) { double g = i.Gone ? 0 : 1; if (i.Grow == g) continue; i.Grow += (g - i.Grow) * (1 - Math.Exp(-dt * 12)); grew = true; if (Math.Abs(g - i.Grow) < .01) i.Grow = g; if (i.Gone && i.Grow == 0) { Items.Remove(i); cv.Children.Remove(i.El); cv.Children.Remove(i.Dot); if (hover == i) hover = null; } }
+            foreach (var i in Items.ToList()) { double g = i.Gone ? 0 : 1; if (i.Grow == g) continue; i.Grow += (g - i.Grow) * (1 - Math.Exp(-dt * 12)); grew = true; if (Math.Abs(g - i.Grow) < .01) i.Grow = g; if (i.Gone && i.Grow == 0) { Items.Remove(i); cv.Children.Remove(i.El); cv.Children.Remove(i.Dot); if (i.Badge != null) cv.Children.Remove(i.Badge); if (hover == i) hover = null; } }
             bool busy = Math.Abs(goal - mag) > .003; if (!busy) mag = goal; if (grew) busy = true; slide += (slideGoal - slide) * .2; if (Math.Abs(slideGoal - slide) > .003) busy = true; else slide = slideGoal; double away = slide * (baseSize + 22 + Bottom + 14);
             // While things move, draw from a half-size copy with the fast filter; settle on the sharp one at rest.
             bool q = s != null && (busy || over); if (q != quick) { quick = q; foreach (var i in Items) { var im = i.El as Image; if (im == null) continue; if (q && i.Small == null) { var src = i.App.Icon; i.Small = Icons.Draw(delegate(DrawingContext d) { d.DrawImage(src, new Rect(0, 0, 128, 128)); }, 128); } im.Source = q ? i.Small : i.App.Icon; RenderOptions.SetBitmapScalingMode(im, q ? BitmapScalingMode.Linear : BitmapScalingMode.HighQuality); } }
@@ -245,7 +253,7 @@ namespace AshikuOS
                 var i = Items[k]; double px = at[k] + shift;
                 if (i.Sep) { Put(i.El, Math.Round(px + 7), Bottom + 11 - away, 1, H - 22); continue; }
                 double up = 0; if (i.Bounce != DateTime.MinValue) { double t = (DateTime.Now - i.Bounce).TotalSeconds; if (t > 5) i.Bounce = DateTime.MinValue; else { up = Math.Abs(Math.Sin(t * Math.PI / .62)) * 26; busy = true; } }
-                i.Size = sizes[k]; i.X = px + Gap / 2; Put(i.El, i.X, Bottom + 12 + up - away, i.Size, i.Size); Put(i.Dot, i.X + i.Size / 2 - 2, Bottom + 4 - away, 4, 4);
+                i.Size = sizes[k]; i.X = px + Gap / 2; Put(i.El, i.X, Bottom + 12 + up - away, i.Size, i.Size); Put(i.Dot, i.X + i.Size / 2 - 2, Bottom + 4 - away, 4, 4); if (i.Count != 0) Bubble(i);
             }
             L -= Pad; Rr += Pad; foreach (var b in new[] { shelf, tint, sheen }) { b.CornerRadius = new CornerRadius(H * .3); Put(b, L, Bottom - away, Math.Max(1, Rr - L), H); }
             var o = (Point)W.Tag; ((ImageBrush)shelf.Background).Viewbox = new Rect((o.X + Canvas.GetLeft(shelf) - glassAt.X) / glassAt.Width, (o.Y + Canvas.GetTop(shelf) - glassAt.Y) / glassAt.Height, shelf.Width / glassAt.Width, shelf.Height / glassAt.Height);
@@ -260,6 +268,10 @@ namespace AshikuOS
         void Put(FrameworkElement e, double along, double fromEdge, double len, double deep)
         {
             e.Width = Hz ? len : deep; e.Height = Hz ? deep : len; Canvas.SetLeft(e, Hz ? along : pos == "left" ? fromEdge : WinH - fromEdge - deep); Canvas.SetTop(e, Hz ? WinH - fromEdge - deep : along);
+        }
+        static void Bubble(DockItem i)
+        {
+            double h = i.Size * (i.Count < 0 ? .24 : .37); var t = (TextBlock)i.Badge.Child; t.FontFamily = UI.Font; t.FontSize = Math.Max(1, h * .66); double w = t.Text.Length < 2 ? h : h + (t.Text.Length - 1) * h * .42; i.Badge.Width = w; i.Badge.Height = h; i.Badge.CornerRadius = new CornerRadius(h / 2); Canvas.SetLeft(i.Badge, Canvas.GetLeft(i.El) + i.Size - w * .5 - h * .28); Canvas.SetTop(i.Badge, Canvas.GetTop(i.El) - h * .16);
         }
         public void Stop() { if (edge != null) edge.Stop(); CompositionTarget.Rendering -= Frame; W.Close(); }
     }

@@ -30,8 +30,10 @@ Free and open source. A macOS-style desktop for Windows 10 and 11: menu bar, Doc
 - **Find anything fast.** Alt+Space opens Spotlight: apps, files, sums and web search.
 - **All windows at a glance.** Mission Control, a Mac-style Alt+Tab, and a genie effect when you minimise.
 - **A desktop that moves.** 15 animated wallpapers and 7 widgets.
+- **Light by day, dark by night.** Set Appearance to Auto and choose the hours.
 - **Text you can read.** Eight fonts, with size, thickness and spacing to your taste.
-- **Two screens or more.** A menu bar on each one. It stays out of the way of a full-screen film, also while you work on the other screen.
+- **Notifications in one place.** A banner slides in with a short sound, a red bubble in the Dock shows how many are waiting, and the whole list is under the clock. Do Not Disturb is one click away, and you can switch off any app.
+- **Two screens or more.** A menu bar on each one. Drag the screens into place, choose the main one, put the Dock on either, and give each its own wallpaper. It stays out of the way of a full-screen film, also while you work on the other screen.
 - **Light on the computer.** Animations stop when a window covers them, and Light mode suits slower machines.
 - **Stays up to date by itself**, if you want it to.
 - **Easy to undo.** Your files and programs stay where they are. Quit, and the Windows taskbar, wallpaper and pointer are back.
@@ -43,6 +45,8 @@ Free and open source. A macOS-style desktop for Windows 10 and 11: menu bar, Doc
 - Buttons and menus inside an app stay the way its maker drew them.
 - Windows does not let it touch programs that run as administrator, so those keep their Windows title bar.
 - The password box on the sign-in screen belongs to Windows and stays as it is.
+- A click on a notification opens the app, not the exact message.
+- Banners and their sound come from ashikuOS only while Do not disturb is on in Windows. Otherwise Windows shows its own, so that you never get two for one message. Bubbles and the list always work.
 - With two screens at different scales (say 100% and 150%), the buttons may be off in size or place.
 
 ## Privacy and safety
@@ -51,7 +55,7 @@ Free and open source. A macOS-style desktop for Windows 10 and 11: menu bar, Doc
 - **Updates are your choice.** ashikuOS asks once. If you say yes, it reads the public release page on GitHub once a day and downloads the new installer from there. As with any website, GitHub sees your internet address when that happens. A file that does not match the fingerprint GitHub gives for it is thrown away. If you say no, it never looks by itself.
 - **Your settings stay with you**, in the `data` folder next to the program, together with your note, your picture and an error log. Delete the folder and they are gone.
 - **Otherwise the internet is used only when you ask for it.** "Search the web" in Spotlight opens Google in your browser, and the links in About open their page.
-- **What it looks at, and why.** It listens for Alt+Tab and Win+Tab to show its own switcher; other keys pass by and are never stored. It looks at the title row of windows to place the buttons, and takes a picture of a window or the screen for effects such as glass and genie. Those stay in memory and are never saved. When you paste in Finder or open Go to Folder, it checks whether the text you copied is a path.
+- **What it looks at, and why.** It listens for Alt+Tab and Win+Tab to show its own switcher; other keys pass by and are never stored. It looks at the title row of windows to place the buttons, and takes a picture of a window or the screen for effects such as glass and genie. Those stay in memory and are never saved. For banners, bubbles and the list under the clock it reads the notifications Windows keeps on your computer, words included. It never saves or sends those words; it only notes which ones you have seen or cleared. Pictures in them are shown only if they are already on your computer. When you paste in Finder or open Go to Folder, it checks whether the text you copied is a path.
 - **No administrator rights** to install or use. One optional switch, "Clean page, like a Mac" for the sign-in screen, asks for them once, because it counts for everyone on the computer.
 - **Check it yourself.** All the code is here, and you can build the program on your own computer with one command.
 
@@ -85,6 +89,8 @@ To remove it, first switch off both options in System Settings > Lock Screen if 
 - Finder: Space for Quick Look, F2 to rename, F5 to refresh, Ctrl+1/2/3 for icons, list and columns. Paste a copied path with Ctrl+V, or press Ctrl+L to type one. Ctrl+Shift+. shows hidden folders. Drag the edge of a column to make it wider; double-click it to fit the names. Folders pinned to Quick access appear under Favourites.
 - The first start asks whether to keep **Refresh** in right-click menus. Change it later in System Settings > Desktop & Dock.
 - Preview: arrow keys for the next picture, wheel to zoom, Ctrl+R to rotate the view. The file itself is not changed.
+- Notifications: click the clock for the list. System Settings > Notifications has banners, sound, bubbles, hidden message text and a switch for each app.
+- Displays: System Settings > Displays. Undo puts the screens back.
 - Dock: drag to reorder, drag out to remove. Right-click an icon for options, including Change Icon.
 - Lightshot, when installed, gets its own icon in the menu bar.
 - Real Mac icons: run `Export icons from my Mac.command` on your own Mac, then Desktop & Dock > Icons from your Mac > Import.

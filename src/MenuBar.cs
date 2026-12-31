@@ -17,7 +17,8 @@ namespace AshikuOS
         public const double H = 30; public readonly Window W; public readonly System.Windows.Forms.Screen Scr; readonly Border bg, shade; readonly StackPanel left, right;
         readonly double x0, y0, wd; TextBlock appName, clock, bat; Path net; static readonly Geometry Fan = Geometry.Parse("M9,12.6 L6.6,9.9 A3.5,3.5 0 0 1 11.4,9.9 Z M5.5,8.7 L4,7 A7.2,7.2 0 0 1 14,7 L12.5,8.7 A5,5 0 0 0 5.5,8.7 Z M2.9,5.8 L1.4,4.1 A11,11 0 0 1 16.6,4.1 L15.1,5.8 A8.8,8.8 0 0 0 2.9,5.8 Z"), Wire = Geometry.Parse("M5,1.8 L6.3,3 L2.9,6.5 L6.3,10 L5,11.2 L.4,6.5 Z M13,1.8 L11.7,3 L15.1,6.5 L11.7,10 L13,11.2 L17.6,6.5 Z M6.3,5.7 h1.6 v1.6 h-1.6 Z M8.2,5.7 h1.6 v1.6 h-1.6 Z M10.1,5.7 h1.6 v1.6 h-1.6 Z"); readonly Dictionary<string, Border> titles = new Dictionary<string, Border>(); string open; AppInfo cur = Apps.Finder; IntPtr curWin;
         static bool Frost { get { return Conf.Get("bar", "frost") == "frost"; } }
-        Brush Ink { get { return UI.TopIsLight && !UI.Dark ? UI.B("#1D1D1F") : Brushes.White; } }
+        bool Bright { get { return UI.On(Scr).Light && !UI.Dark; } }
+        Brush Ink { get { return Bright ? UI.B("#1D1D1F") : Brushes.White; } }
 
         public MenuBar(System.Windows.Forms.Screen s)
         {
@@ -29,7 +30,7 @@ namespace AshikuOS
 
         public void Restyle()
         {
-            bool lt = UI.TopIsLight && !UI.Dark; bg.Background = Frost ? UI.WallGlass(0, 0, UI.PW, H * 6) : UI.B("#01000000"); shade.Background = Frost ? Glass(lt) : UI.Dark ? UI.B("#30000000") : UI.B("#06FFFFFF"); shade.BorderBrush = UI.B(lt ? "#A8FFFFFF" : "#40FFFFFF"); shade.BorderThickness = new Thickness(0, 0, 0, Frost ? 1 : 0);
+            bool lt = Bright; bg.Background = Frost ? UI.WallGlass(x0, y0, wd, H * 6) : UI.B("#01000000"); shade.Background = Frost ? Glass(lt) : UI.Dark ? UI.B("#30000000") : UI.B("#06FFFFFF"); shade.BorderBrush = UI.B(lt ? "#A8FFFFFF" : "#40FFFFFF"); shade.BorderThickness = new Thickness(0, 0, 0, Frost ? 1 : 0);
             left.Children.Clear(); lights = new Lights { Target = delegate { return maxWin; }, Margin = new Thickness(0, 0, 6, 0), Visibility = maxWin == IntPtr.Zero ? Visibility.Collapsed : Visibility.Visible }; left.Children.Add(lights); right.Children.Clear(); titles.Clear();
             Add(left, "logo", new Path { Data = Icons.Logo, Fill = Ink, VerticalAlignment = VerticalAlignment.Center, Width = 25, Height = 13, Stretch = Stretch.Uniform }, LogoMenu);
             appName = UI.T(cur.Name, 10, Ink, FontWeights.SemiBold); Add(left, "app", appName, AppMenu);
@@ -42,7 +43,7 @@ namespace AshikuOS
             var cc = new Canvas { Width = 17, Height = 14, VerticalAlignment = VerticalAlignment.Center };
             for (int i = 0; i < 2; i++) { var r = new Rectangle { Width = 16, Height = 6, RadiusX = 3, RadiusY = 3, Stroke = Ink, StrokeThickness = 1.3 }; Canvas.SetTop(r, i * 7.8); cc.Children.Add(r); var e = new Ellipse { Width = 6, Height = 6, Fill = Ink }; Canvas.SetTop(e, i * 7.8); Canvas.SetLeft(e, i == 0 ? 0 : 10); cc.Children.Add(e); }
             AddPop(right, "cc", cc, delegate { return new ControlCentre().P; });
-            clock = UI.T("", 10, Ink, FontWeights.Medium); AddPop(right, "clock", clock, delegate { return CalendarPop.Make(); }); Clock();
+            clock = UI.T("", 10, Ink, FontWeights.Medium); AddPop(right, "clock", clock, delegate { return NoteCentre.Make(); }); if (Notes.Quiet) { var mo = new Path { Data = Geometry.Parse("M9.5,1 A6.5,6.5 0 1 0 14,11 A5.6,5.6 0 0 1 9.5,1 Z"), Fill = Ink, Width = 15, Height = 15, VerticalAlignment = VerticalAlignment.Center }; AddPop(right, "quiet", mo, delegate { SettingsWin.Open("Notifications"); return null; }); right.Children.Remove(titles["quiet"]); right.Children.Insert(right.Children.IndexOf(titles["clock"]), titles["quiet"]); } Clock();
         }
 
         // Light on the upper edge, clear in the middle, a glow along the bottom: a strip of glass rather than a painted bar.
@@ -54,14 +55,14 @@ namespace AshikuOS
             Action show = delegate
             {
                 Pop.CloseAll(); var pop = make(); if (pop == null) return;
-                open = key; b.Background = UI.B(UI.TopIsLight && !UI.Dark ? "#1E000000" : "#3CFFFFFF"); pop.Keep = q => q.X >= x0 && q.X < x0 + wd && q.Y >= y0 && q.Y < y0 + H;
+                open = key; b.Background = UI.B(Bright ? "#1E000000" : "#3CFFFFFF"); pop.Keep = q => q.X >= x0 && q.X < x0 + wd && q.Y >= y0 && q.Y < y0 + H;
                 pop.Closed = delegate { open = null; b.Background = Brushes.Transparent; }; double bx = b.TranslatePoint(new Point(0, 0), W).X + x0;
                 if (isRight) { ((FrameworkElement)((Grid)pop.W.Content).Children[3]).Measure(new Size(2000, 2000)); double pw = ((FrameworkElement)((Grid)pop.W.Content).Children[3]).DesiredSize.Width; bx = Math.Min(bx, x0 + wd - pw - 8); }
                 pop.ShowAt(bx, y0 + H + 1);
             };
             shows[key] = show;
             b.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs m) { m.Handled = true; if (open == key) Pop.CloseAll(); else show(); };
-            b.MouseEnter += delegate { if (open != null && open != key && key != "search" && key != "shot" && key != "net" && key != "battery") show(); };
+            b.MouseEnter += delegate { if (open != null && open != key && key != "search" && key != "shot" && key != "net" && key != "battery" && key != "quiet") show(); };
         }
         readonly Dictionary<string, Action> shows = new Dictionary<string, Action>();
         public void Demo(string key) { shows[key](); }
@@ -161,16 +162,17 @@ namespace AshikuOS
             var st = UI.T("Sound", 12.5, UI.Text, FontWeights.SemiBold); var sound = V(st, tr); sound.HorizontalAlignment = HorizontalAlignment.Center;
             Func<int, int, UIElement> media = (gl, vk) => { var b = new Border { Width = 48, Height = 34, CornerRadius = new CornerRadius(8), Background = Brushes.Transparent, Child = UI.G(gl, 17, UI.Text) }; b.MouseEnter += delegate { b.Background = UI.Card; }; b.MouseLeave += delegate { b.Background = Brushes.Transparent; }; UI.Click(b, delegate { N.Keys(vk); }); return b; };
             var np = new Grid { Width = SW }; var keys = Row(media(0xE892, 0xB1), media(0xE768, 0xB3), media(0xE893, 0xB0)); keys.HorizontalAlignment = HorizontalAlignment.Right; keys.Margin = new Thickness(0, 0, -8, 0); np.Children.Add(UI.T("Media", 12.5, UI.Text, FontWeights.SemiBold)); np.Children.Add(keys);
-            var tools = Row(Card(V(Tile(0xE722, "Screenshot", "", false, delegate { if (Lightshot.Here) Lightshot.Shoot(); else MenuBar.Go("ms-screenclip:"); })), 178, 58), Card(V(Tile(0xEA8F, "Notifications", "", false, delegate { N.Keys(0x5B, 0x4E); })), 178, 58));
+            var tools = Row(Card(V(Tile(0xE722, "Screenshot", "", false, delegate { if (Lightshot.Here) Lightshot.Shoot(); else MenuBar.Go("ms-screenclip:"); })), 178, 58), Card(V(Tile(0xE708, "Do Not Disturb", Notes.Quiet ? "On" : "Off", Notes.Quiet, delegate { Conf.Set("notequiet", Notes.Quiet ? "0" : "1"); App.Restyle(); })), 178, 58));
             var all = V(Row(conn, side), Card(sound, 366, 78), Card(np, 366, 58), tools); all.Margin = new Thickness(7); P = new Pop(all, 22, false);
         }
     }
 
     static class CalendarPop
     {
-        public static Pop Make()
+        public static Pop Make() { var b = Body(); b.Margin = new Thickness(18, 16, 18, 16); return new Pop(b, 16, false); }
+        public static StackPanel Body()
         {
-            var root = new StackPanel { Margin = new Thickness(18, 16, 18, 16), Width = 252 }; var month = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1); Action draw = null;
+            var root = new StackPanel { Margin = new Thickness(0, 6, 0, 2), Width = 252 }; var month = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1); Action draw = null;
             draw = delegate
             {
                 root.Children.Clear(); var c = CultureInfo.InvariantCulture; var hd = new Grid { Margin = new Thickness(7, 0, 0, 10) }; hd.Children.Add(UI.T(month.ToString("MMMM yyyy", c), 15, UI.Text, FontWeights.SemiBold));
@@ -186,7 +188,7 @@ namespace AshikuOS
                 }
                 root.Children.Add(g);
             };
-            draw(); return new Pop(root, 16, false);
+            draw(); return root;
         }
     }
 }
