@@ -70,7 +70,7 @@ To remove it, first switch off both options in System Settings > Lock Screen if 
 
 ## Make it yours
 
-- **Wallpapers that move:** Circuit, Orbit, Code, Interface, Bezier, Silk, Hearts, Blossom, Together, Rain, Moon Cat, Ducks, Floating and Mist. They follow the mouse a little and stop while a window covers them.
+- **Wallpapers that move:** Solar System, Circuit, Orbit, Code, Interface, Bezier, Silk, Hearts, Blossom, Together, Rain, Moon Cat, Ducks, Floating and Mist. They follow the mouse a little and stop while a window covers them.
 - **Your picture:** your Windows profile picture shows in System Settings, or choose another one.
 - **Text:** choose the font, size, thickness, letter edges, line spacing and kerning. Letter and word spacing work with ashikuOS, Inter, Poppins and Rubik.
 - **Widgets:** clock (analog or digital), date, computer, calendar, note, photo and battery. Right-click a widget to change, move or remove it.
