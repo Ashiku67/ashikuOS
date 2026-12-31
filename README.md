@@ -4,7 +4,18 @@ Free and open source. A macOS-style desktop for Windows 10 and 11: menu bar, Doc
 
 **No account, no ads, no tracking. It collects no data about you and sends none anywhere.** [More on privacy](#privacy-and-safety)
 
-![Desktop](docs/desktop.png)
+<p align="center">
+  <a href="https://github.com/Ashiku67/ashikuOS/releases/latest/download/ashikuOS-Setup.exe"><img src="docs/download.png" height="60" alt="Download ashikuOS for Windows"></a>
+</p>
+<p align="center">
+  Free, for Windows 10 and 11. Open the file and press <b>Install</b>.<br>
+  <a href="#install">Windows shows a warning?</a><br><br>
+  <img src="https://img.shields.io/github/downloads/Ashiku67/ashikuOS/total?label=downloads&color=0A7AFF" alt="Number of downloads"> <img src="https://img.shields.io/github/v/release/Ashiku67/ashikuOS?label=version&color=34C759" alt="Latest version">
+</p>
+
+<p align="center"><img src="docs/demo.webp" width="100%" alt="ashikuOS in motion: the Dock, Spotlight, Finder with a PDF preview and moving wallpapers"></p>
+
+The PDF preview and the Solar System wallpaper in this film come with the next version.
 
 | Wallpapers, widgets | Preview, text settings |
 | --- | --- |
