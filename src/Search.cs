@@ -70,6 +70,7 @@ namespace AshikuOS
         {
             string q = tb.Text.Trim(); int my = ++seq; var r = new List<Row>(); if (q == "") { Draw(r); return; }
             string c = Find.Calc(q); if (c != null) r.Add(new Row { Title = "= " + c, Sub = "Calculator. Press Enter to copy", Glyph = 0xE8EF, Do = delegate { try { Clipboard.SetText(c); } catch { } } });
+            string at = Paths.Net(q) ? null : Paths.Find(q, null); if (at != null) r.Add(new Row { Title = System.IO.Path.GetFileName(at.TrimEnd('\\')) == "" ? at : System.IO.Path.GetFileName(at.TrimEnd('\\')), Sub = "Show in Finder: " + at, Glyph = 0xE838, Do = delegate { FinderWin.Reach(at); } });
             foreach (var a in Find.Apps_(q).Take(6)) { var z = a; if (z.Icon == null) Apps.Icon(z); r.Add(new Row { Title = a.Name, Sub = "Application", Icon = a.Icon, Do = z.Launch }); }
             var web = new Row { Title = "Search the web for “" + q + "”", Sub = "Google", Glyph = 0xE774, Do = delegate { MenuBar.Go("https://www.google.com/search?q=" + Uri.EscapeDataString(q)); } };
             var now = r.ToList(); now.Add(web); Draw(now); if (App.Test) return;

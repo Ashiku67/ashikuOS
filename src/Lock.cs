@@ -61,9 +61,9 @@ namespace AshikuOS
             if (App.Test || !On) return; try { var s = System.Windows.Forms.Screen.PrimaryScreen.Bounds; var e = new JpegBitmapEncoder { QualityLevel = 93 }; e.Frames.Add(BitmapFrame.Create(Picture(s.Width, s.Height))); var m = new MemoryStream(); e.Save(m); byte[] b = m.ToArray(); bool first = !File.Exists(Before); if (!first) File.WriteAllBytes(Ours, b); Send(Ours, first, b); } catch (Exception x) { Conf.Log(x); }
         }
 
-        static Type Rt(string name, string from) { return Type.GetType(name + ", " + from + ", ContentType=WindowsRuntime", true); }
-        static readonly string Rtw = ", System.Runtime.WindowsRuntime, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089";
-        static Task Wait(object op, Type result)
+        public static Type Rt(string name, string from) { return Type.GetType(name + ", " + from + ", ContentType=WindowsRuntime", true); }
+        public static readonly string Rtw = ", System.Runtime.WindowsRuntime, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089";
+        public static Task Wait(object op, Type result)
         {
             var all = Type.GetType("System.WindowsRuntimeSystemExtensions" + Rtw, true).GetMethods().Where(z => z.Name == "AsTask" && z.GetParameters().Length == 1);
             var m = result == null ? all.First(z => !z.IsGenericMethod) : all.First(z => z.IsGenericMethod && z.GetParameters()[0].ParameterType.Name == "IAsyncOperation`1").MakeGenericMethod(result);

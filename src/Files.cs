@@ -18,12 +18,16 @@ namespace AshikuOS
 {
     class FI
     {
-        public string Path, Name; public bool Dir; public long Size; public DateTime Mod; public AppInfo App;
+        public string Path, Name; public bool Dir, Hid, Head; public long Size; public DateTime Mod; public AppInfo App;
         public string Shown { get { return Path != null && (Name.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase) || Name.EndsWith(".url", StringComparison.OrdinalIgnoreCase)) ? Name.Substring(0, Name.Length - 4) : Name; } }
         public string Kind { get { if (App != null) return "Application"; if (Dir) return "Folder"; string e = System.IO.Path.GetExtension(Name).TrimStart('.').ToUpperInvariant(); return e == "" ? "Document" : e == "LNK" ? "Alias" : new[] { "JPG", "JPEG", "PNG", "GIF", "WEBP", "BMP", "HEIC", "SVG" }.Contains(e) ? e + " image" : new[] { "MP4", "MKV", "MOV", "AVI", "WEBM" }.Contains(e) ? e + " movie" : new[] { "MP3", "WAV", "FLAC", "M4A" }.Contains(e) ? e + " audio" : new[] { "ZIP", "RAR", "7Z" }.Contains(e) ? e + " archive" : e + " file"; } }
         public string SizeText { get { if (Dir || App != null) return "--"; string[] u = { "bytes", "KB", "MB", "GB", "TB" }; double s = Size; int i = 0; while (s >= 1000 && i < 4) { s /= 1000; i++; } return s.ToString(i == 0 ? "0" : i == 1 ? "0" : "0.#", System.Globalization.CultureInfo.InvariantCulture) + " " + u[i]; } }
-        public static FI Of(string p) { try { var d = new DirectoryInfo(p); if (d.Exists) return (d.Attributes & (FileAttributes.Hidden | FileAttributes.System)) != 0 ? null : new FI { Path = p, Name = d.Name, Dir = true, Mod = d.LastWriteTime }; var f = new FileInfo(p); if (!f.Exists || (f.Attributes & (FileAttributes.Hidden | FileAttributes.System)) != 0) return null; return new FI { Path = p, Name = f.Name, Size = f.Length, Mod = f.LastWriteTime }; } catch { return null; } }
-        public static List<FI> In(string dir) { var r = new List<FI>(); foreach (var p in Directory.EnumerateFileSystemEntries(dir)) { var f = Of(p); if (f != null) r.Add(f); } return r; }
+        public static FI Of(string p, bool all = false) { try { var d = new DirectoryInfo(p); if (d.Exists) return Skip(d.Attributes, all) ? null : new FI { Path = p, Name = d.Name, Dir = true, Mod = d.LastWriteTime, Hid = Shy(d) }; var f = new FileInfo(p); if (!f.Exists || Skip(f.Attributes, all)) return null; return new FI { Path = p, Name = f.Name, Size = f.Length, Mod = f.LastWriteTime, Hid = Shy(f) }; } catch { return null; } }
+        // Hidden: a name with a dot in front, or marked so by Windows. What belongs to Windows itself is never listed.
+        static bool Skip(FileAttributes a, bool all) { return (a & (all ? FileAttributes.System : FileAttributes.Hidden | FileAttributes.System)) != 0; }
+        static bool Shy(FileSystemInfo i) { return i.Name.StartsWith(".") || (i.Attributes & FileAttributes.Hidden) != 0; }
+        public static bool ShowAll { get { return Conf.Get("hidden", "0") == "1"; } }
+        public static List<FI> In(string dir) { var r = new List<FI>(); foreach (var p in Directory.EnumerateFileSystemEntries(dir)) { var f = Of(p, true); if (f != null) r.Add(f); } return r; }
         public void Open()
         {
             if (App != null) { App.Launch(); return; }
@@ -101,6 +105,7 @@ namespace AshikuOS
         public static void Rename(string p, string name) { if (name == "" || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || name == Path.GetFileName(p)) return; Run(4, new[] { p }, Path.Combine(Path.GetDirectoryName(p), name), 0x40); }
         public static string NewFolder(string dir) { string n = Path.Combine(dir, "untitled folder"); int i = 2; while (Directory.Exists(n) || File.Exists(n)) n = Path.Combine(dir, "untitled folder " + i++); try { Directory.CreateDirectory(n); return n; } catch (Exception e) { Conf.Log(e); return null; } }
         public static void Clip(IEnumerable<string> p, bool cut) { try { var c = new StringCollection(); c.AddRange(p.ToArray()); var d = new DataObject(); d.SetFileDropList(c); d.SetData("Preferred DropEffect", new MemoryStream(new byte[] { (byte)(cut ? 2 : 5), 0, 0, 0 })); Clipboard.SetDataObject(d, true); } catch (Exception e) { Conf.Log(e); } }
+        public static void CopyPath(List<string> p) { try { Clipboard.SetText(string.Join("\r\n", p.ToArray())); } catch (Exception e) { Conf.Log(e); } }
         public static void Paste(string dir)
         {
             try { if (!Clipboard.ContainsFileDropList()) return; var l = Clipboard.GetFileDropList().Cast<string>().ToList(); var m = Clipboard.GetData("Preferred DropEffect") as MemoryStream; if (m != null && m.ReadByte() == 2) Move(l, dir); else Copy(l, dir); } catch (Exception e) { Conf.Log(e); }
@@ -117,7 +122,7 @@ namespace AshikuOS
             if (!f.Dir && s.Count == 1) m.Add(new MItem("Open With…", "", delegate { try { Process.Start("rundll32.exe", "shell32.dll,OpenAs_RunDLL " + f.Path); } catch { } }));
             m.Add(new MItem("Quick Look", "Space", delegate { QuickLook.Show(f); })); m.Add(MItem.S); m.Add(new MItem(s.Count > 1 ? "Move " + s.Count + " Items to Trash" : "Move to Trash", "Del", delegate { Trash(ps); })); m.Add(MItem.S);
             if (s.Count == 1) { m.Add(new MItem("Get Info", "", delegate { Props(f.Path); })); m.Add(new MItem("Rename", "F2", delegate { rename(f); })); }
-            m.Add(new MItem("Copy", "Ctrl+C", delegate { Clip(ps, false); })); m.Add(new MItem("Cut", "Ctrl+X", delegate { Clip(ps, true); })); m.Add(MItem.S); m.Add(new MItem("Show in File Explorer", "", delegate { Adopt.Explorer("/select,\"" + f.Path + "\""); })); return m;
+            if (s.Count == 1 && f.Dir) { bool own = Pins.Own.Contains(f.Path, StringComparer.OrdinalIgnoreCase); m.Add(new MItem("Show in Sidebar", "", delegate { Pins.Keep(f.Path, !own); }) { Check = own }); } m.Add(new MItem("Copy", "Ctrl+C", delegate { Clip(ps, false); })); m.Add(new MItem("Copy Path", "Ctrl+Shift+C", delegate { CopyPath(ps); })); m.Add(new MItem("Cut", "Ctrl+X", delegate { Clip(ps, true); })); m.Add(MItem.S); m.Add(new MItem("Show in File Explorer", "", delegate { Adopt.Explorer("/select,\"" + f.Path + "\""); })); return m;
         }
         [DllImport("shell32.dll", CharSet = CharSet.Unicode)] static extern bool SHObjectProperties(IntPtr h, uint t, string n, string p);
         public static void Props(string p) { SHObjectProperties(IntPtr.Zero, 2, p, null); }
@@ -158,6 +163,7 @@ namespace AshikuOS
                 else if (new[] { ".txt", ".md", ".log", ".json", ".xml", ".csv", ".js", ".ts", ".css", ".html", ".php", ".py", ".cs", ".ini", ".yml", ".ps1", ".bat", ".sql" }.Contains(e)) { string s; using (var r = new StreamReader(f.Path)) { var c = new char[60000]; s = new string(c, 0, r.Read(c, 0, c.Length)); } wd = 720; body = new TextBox { Text = s, IsReadOnly = true, Height = 520, FontFamily = new FontFamily("Cascadia Mono, Consolas"), FontSize = 13, BorderThickness = new Thickness(0), Background = Brushes.Transparent, Foreground = UI.Text, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, TextWrapping = TextWrapping.Wrap, Padding = new Thickness(14, 0, 14, 10) }; }
             }
             catch { }
+            if (body == null && (Peek.IsPdf(f) || Peek.IsText(f))) { body = Peek.Body(f); body.Height = UI.PH * .66; body.Margin = new Thickness(14, 0, 14, 6); wd = 720; }
             if (body == null) { var g = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(26, 6, 26, 28) }; var im = new Image { Width = 150, Height = 150 }; FileIcons.Set(f, im, 256); g.Children.Add(im); var v = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(24, 0, 0, 0), Width = 320 }; var n = UI.T(f.Shown, 19, UI.Text, FontWeights.SemiBold); n.TextWrapping = TextWrapping.Wrap; v.Children.Add(n); foreach (string s in new[] { f.Kind + (f.Dir ? "" : ", " + f.SizeText), "Modified " + f.Mod.ToString("d MMM yyyy, h:mm tt", System.Globalization.CultureInfo.InvariantCulture) }) { var t = UI.T(s, 13, UI.Sub); t.Margin = new Thickness(0, 5, 0, 0); v.Children.Add(t); } g.Children.Add(v); body = g; }
             var sp = new StackPanel(); var h = UI.T(f.Shown, 13, UI.Text, FontWeights.SemiBold); h.HorizontalAlignment = HorizontalAlignment.Center; h.Margin = new Thickness(80, 11, 80, 12); sp.Children.Add(h); sp.Children.Add(new Border { Child = body, Margin = new Thickness(0, 0, 0, 8) });
             w = Dialogs.Panel(sp, wd, true); w.Closed += delegate { w = null; }; w.PreviewKeyDown += delegate(object s, KeyEventArgs k) { if (k.Key == Key.Space) { k.Handled = true; Close(); } };

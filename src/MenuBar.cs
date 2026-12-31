@@ -106,7 +106,7 @@ namespace AshikuOS
                 new MItem("Hide Others", "", delegate { foreach (var w in Apps.Windows().Where(w => w.App != cur)) N.ShowWindowAsync(w.H, 6); }), MItem.S,
                 NeedWin(new MItem("Quit " + cur.Name, "", delegate { foreach (var w in Mine()) N.PostMessage(w.H, 0x10, IntPtr.Zero, IntPtr.Zero); })) };
         }
-        List<MItem> GoMenu() { var l = FinderWin.Places.Concat(Pins.Extra()).Select(p => new MItem(p.Name, "", delegate { if (p.Path == null) FinderWin.OpenApps(); else FinderWin.GoFront(p.Path); })).ToList(); l.Add(MItem.S); l.Add(new MItem("Trash", "", delegate { Process.Start("explorer.exe", "shell:RecycleBinFolder"); })); return l; }
+        List<MItem> GoMenu() { var l = FinderWin.Places.Concat(Pins.Extra()).Select(p => new MItem(p.Name, "", delegate { if (p.Path == null) FinderWin.OpenApps(); else FinderWin.GoFront(p.Path); })).ToList(); l.Add(MItem.S); l.Add(new MItem("Go to Folder…", "Ctrl+Shift+G", FinderWin.AskFront)); l.Add(new MItem("Trash", "", delegate { Process.Start("explorer.exe", "shell:RecycleBinFolder"); })); return l; }
         List<MItem> HelpMenu() { return new List<MItem> { new MItem("Search…", App.SpotKey, App.Spotlight), MItem.S, new MItem("Launchpad", "Ctrl+Alt+L", App.Launchpad), new MItem("Mission Control", "Win+Tab", Mission.Toggle), new MItem("Switch Apps", "Alt+Tab", null), MItem.S, new MItem("About ashikuOS", "", delegate { Dialogs.About(); }) }; }
         List<MItem> FileMenu()
         {
@@ -119,6 +119,7 @@ namespace AshikuOS
         }
         List<MItem> ViewMenu()
         {
+            if (cur == Apps.Finder && FinderWin.Front != null) return FinderWin.Front.Views();
             return new[] { K("Zoom In", "Ctrl++", 17, 0xBB), K("Zoom Out", "Ctrl+-", 17, 0xBD), K("Actual Size", "Ctrl+0", 17, 48), MItem.S, K("Enter Full Screen", "F11", 0x7A) }.Select(m => m.Sep ? m : NeedWin(m)).ToList();
         }
         List<MItem> WindowMenu()

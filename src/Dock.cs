@@ -220,6 +220,7 @@ namespace AshikuOS
         public void SetTrash(bool full) { if (full == TrashFull) return; TrashFull = full; trash.App.Icon = null; Apps.Icon(trash.App, true); Redraw(trash.App); }
         public void Sweep(double t) { if (t < 0) { over = false; Start(); return; } over = true; double w = Items.Sum(i => SlotW(i)); mx = (ML - w) / 2 + w * (.5 - .5 * Math.Cos(t * Math.PI * 4)); Start(); }
         void Start() { if (!run) { run = true; CompositionTarget.Rendering += Frame; } }
+        public void Glance(double u) { over = u >= 0; mag = over ? 1 : 0; double w = Items.Sum(i => SlotW(i)); mx = (ML - w) / 2 + w * u; Frame(null, null); }
         public void Simulate(int index) { over = true; mag = 1; double x = (ML - Items.Sum(i => SlotW(i))) / 2; for (int k = 0; k < index; k++) x += SlotW(Items[k]); mx = x + baseSize / 2 + 4; Frame(null, null); }
 
         void Frame(object s, EventArgs e)

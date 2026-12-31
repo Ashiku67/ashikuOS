@@ -20,7 +20,7 @@ namespace AshikuOS
     // Original layered-hills wallpapers, painted in code. The real Windows wallpaper is never changed.
     static class Wallpapers
     {
-        public static readonly string[] Names = { "Circuit", "Orbit", "Code", "Interface", "Bezier", "Silk", "Lake", "Morning", "Sunset", "Dunes", "Glow", "Ribbon", "Hearts", "Blossom", "Together", "Rain", "Moon Cat", "Ducks", "Floating", "Mist", "Tide", "Dusk", "Dawn", "Windows" };
+        public static readonly string[] Names = { "Solar System", "Circuit", "Orbit", "Code", "Interface", "Bezier", "Silk", "Lake", "Morning", "Sunset", "Dunes", "Glow", "Ribbon", "Hearts", "Blossom", "Together", "Rain", "Moon Cat", "Ducks", "Floating", "Mist", "Tide", "Dusk", "Dawn", "Windows" };
         // Photographs that come with Windows 11, read from where Windows keeps them.
         static readonly Dictionary<string, string> photo = new Dictionary<string, string> { { "Lake", @"ThemeC\img29.jpg" }, { "Morning", @"ThemeC\img28.jpg" }, { "Sunset", @"ThemeC\img30.jpg" }, { "Dunes", @"ThemeC\img31.jpg" }, { "Glow", @"ThemeA\img20.jpg" }, { "Ribbon", @"ThemeB\img26.jpg" } };
         static string FileOf(string n) { string p; if (n == "Mine") return Conf.Get("wallfile", ""); if (n == "Windows") return N.Wallpaper(); return photo.TryGetValue(n, out p) ? System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), @"Web\Wallpaper", p) : null; }

@@ -15,8 +15,6 @@ Free and open source. A macOS-style desktop for Windows 10 and 11: menu bar, Doc
 
 <p align="center"><img src="docs/demo.webp" width="100%" alt="ashikuOS in motion: the Dock, Spotlight, Finder with a PDF preview and moving wallpapers"></p>
 
-The PDF preview and the Solar System wallpaper in this film come with the next version.
-
 | Wallpapers, widgets | Preview, text settings |
 | --- | --- |
 | ![Settings](docs/settings.png) | ![Preview](docs/preview.png) |
@@ -28,10 +26,10 @@ The PDF preview and the Solar System wallpaper in this film come with the next v
 
 - **Every app looks at home.** Red, yellow and green buttons on the left, by one rule for all apps: browsers, Adobe, Slack, dialogs, and older tools that draw their own window. It does not go by a list of names, so apps you install later follow it too.
 - **A real Dock.** Magnification, running dots, recent apps, drag to reorder, hide by itself, on the left, bottom or right.
-- **Finder instead of Explorer.** Icons, list and columns, Quick Look with the space bar, favourites from Quick access.
+- **Finder instead of Explorer.** Icons, list and columns, Quick Look with the space bar, favourites from Quick access. Click a PDF, Word, text or picture file in columns and see it at the side. Sort by date and files stand under Today, Yesterday and so on. Paste a path to go straight to a folder.
 - **Find anything fast.** Alt+Space opens Spotlight: apps, files, sums and web search.
 - **All windows at a glance.** Mission Control, a Mac-style Alt+Tab, and a genie effect when you minimise.
-- **A desktop that moves.** 14 animated wallpapers and 7 widgets.
+- **A desktop that moves.** 15 animated wallpapers and 7 widgets.
 - **Text you can read.** Eight fonts, with size, thickness and spacing to your taste.
 - **Two screens or more.** A menu bar on each one. It stays out of the way of a full-screen film, also while you work on the other screen.
 - **Light on the computer.** Animations stop when a window covers them, and Light mode suits slower machines.
@@ -53,7 +51,7 @@ The PDF preview and the Solar System wallpaper in this film come with the next v
 - **Updates are your choice.** ashikuOS asks once. If you say yes, it reads the public release page on GitHub once a day and downloads the new installer from there. As with any website, GitHub sees your internet address when that happens. A file that does not match the fingerprint GitHub gives for it is thrown away. If you say no, it never looks by itself.
 - **Your settings stay with you**, in the `data` folder next to the program, together with your note, your picture and an error log. Delete the folder and they are gone.
 - **Otherwise the internet is used only when you ask for it.** "Search the web" in Spotlight opens Google in your browser, and the links in About open their page.
-- **What it looks at, and why.** It listens for Alt+Tab and Win+Tab to show its own switcher; other keys pass by and are never stored. It looks at the title row of windows to place the buttons, and takes a picture of a window or the screen for effects such as glass and genie. Those stay in memory and are never saved.
+- **What it looks at, and why.** It listens for Alt+Tab and Win+Tab to show its own switcher; other keys pass by and are never stored. It looks at the title row of windows to place the buttons, and takes a picture of a window or the screen for effects such as glass and genie. Those stay in memory and are never saved. When you paste in Finder or open Go to Folder, it checks whether the text you copied is a path.
 - **No administrator rights** to install or use. One optional switch, "Clean page, like a Mac" for the sign-in screen, asks for them once, because it counts for everyone on the computer.
 - **Check it yourself.** All the code is here, and you can build the program on your own computer with one command.
 
@@ -84,7 +82,7 @@ To remove it, first switch off both options in System Settings > Lock Screen if 
 - Quit: the logo in the top left > **Quit ashikuOS**. The Windows taskbar, wallpaper and pointer come back.
 - Taskbar stuck hidden: run `Restore taskbar.bat`.
 - Spotlight: Alt+Space. Launchpad: Ctrl+Alt+L. Mission Control: Win+Tab. App switcher: Alt+Tab.
-- Finder: Space for Quick Look, F2 to rename, F5 to refresh, Ctrl+1/2/3 for icons, list and columns. Folders pinned to Quick access appear under Favourites.
+- Finder: Space for Quick Look, F2 to rename, F5 to refresh, Ctrl+1/2/3 for icons, list and columns. Paste a copied path with Ctrl+V, or press Ctrl+L to type one. Ctrl+Shift+. shows hidden folders. Drag the edge of a column to make it wider; double-click it to fit the names. Folders pinned to Quick access appear under Favourites.
 - The first start asks whether to keep **Refresh** in right-click menus. Change it later in System Settings > Desktop & Dock.
 - Preview: arrow keys for the next picture, wheel to zoom, Ctrl+R to rotate the view. The file itself is not changed.
 - Dock: drag to reorder, drag out to remove. Right-click an icon for options, including Change Icon.

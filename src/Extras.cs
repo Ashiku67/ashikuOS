@@ -15,6 +15,10 @@ namespace AshikuOS
         static string F { get { return Path.Combine(Conf.Dir, "pins.txt"); } }
         public static List<string> List = Load(); static DateTime last = DateTime.MinValue; static bool busy;
         static List<string> Load() { try { return File.Exists(F) ? File.ReadAllLines(F).Where(z => z != "").ToList() : new List<string>(); } catch { return new List<string>(); } }
+        // Folders the person put in the sidebar here, next to the ones from Quick access.
+        static string G { get { return Path.Combine(Conf.Dir, "sidebar.txt"); } }
+        public static List<string> Own = Mine(); static List<string> Mine() { try { return File.Exists(G) ? File.ReadAllLines(G).Where(z => z != "").ToList() : new List<string>(); } catch { return new List<string>(); } }
+        public static void Keep(string p, bool on) { Own.RemoveAll(z => string.Equals(z, p, StringComparison.OrdinalIgnoreCase)); if (on) Own.Add(p); if (!App.Test) try { File.WriteAllLines(G, Own.ToArray()); } catch (Exception e) { Conf.Log(e); } FinderWin.Sides(); }
         public static void Refresh(Action changed)
         {
             if (busy || App.Test || (DateTime.Now - last).TotalSeconds < 15) return; busy = true; var ui = Dispatcher.CurrentDispatcher;
@@ -30,7 +34,7 @@ namespace AshikuOS
                 ui.BeginInvoke((Action)delegate { busy = false; last = DateTime.Now; if (l == null || l.SequenceEqual(List)) return; List = l; try { File.WriteAllLines(F, l.ToArray()); } catch { } changed(); });
             }); t.SetApartmentState(ApartmentState.STA); t.IsBackground = true; t.Start();
         }
-        public static IEnumerable<Place> Extra() { return List.Where(p => !FinderWin.Places.Any(z => z.Path != null && string.Equals(z.Path.TrimEnd('\\'), p, StringComparison.OrdinalIgnoreCase))).Select(p => new Place { Name = p.Length <= 3 ? p : Path.GetFileName(p), Path = p, Glyph = 0xE8B7 }); }
+        public static IEnumerable<Place> Extra() { return List.Concat(Own).Distinct(StringComparer.OrdinalIgnoreCase).Where(p => !FinderWin.Places.Any(z => z.Path != null && string.Equals(z.Path.TrimEnd('\\'), p, StringComparison.OrdinalIgnoreCase))).Select(p => new Place { Name = p.Length <= 3 ? p : Path.GetFileName(p), Path = p, Glyph = 0xE8B7 }); }
     }
 
     // Lightshot lives in the Windows taskbar, which is hidden. This is the same as clicking its icon there.
