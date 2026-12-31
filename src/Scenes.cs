@@ -12,13 +12,14 @@ using System.Windows.Threading;
 namespace AshikuOS
 {
     // Something in a wallpaper. Draw paints it around its own origin. Depth is how far it follows the mouse, in pixels.
-    // Move: rise, bob, sway, twinkle, drift, fall or shoot.
-    class Thing { public Action<DrawingContext> Draw; public double X, Y, Depth, Amp, Secs = 6, Delay; public string Move; }
+    // Move: rise, bob, sway, twinkle, drift, fall, shoot, spin or ping; path, ease and caret follow Keys (time 0 to 1, x, y);
+    // type shows a line of code letter by letter (Part: start, end, first letter, last letter; Amp: width of a letter).
+    class Thing { public Action<DrawingContext> Draw; public double X, Y, Depth, Amp, Secs = 6, Delay; public string Move; public double[][] Keys; public double[] Part; }
 
     // Wallpapers drawn for ashikuOS that move. Everything is original and painted here in code, on a 1920 x 1080 board.
-    static class Scenes
+    static partial class Scenes
     {
-        const double W = 1920, H = 1080; static readonly Dictionary<string, Func<List<Thing>>> map = new Dictionary<string, Func<List<Thing>>> { { "Hearts", Hearts }, { "Blossom", Blossom }, { "Together", Together }, { "Rain", Rain }, { "Moon Cat", Cat }, { "Ducks", Ducks }, { "Floating", Floating }, { "Mist", Mist } };
+        const double W = 1920, H = 1080; static readonly Dictionary<string, Func<List<Thing>>> map = new Dictionary<string, Func<List<Thing>>> { { "Circuit", Circuit }, { "Orbit", Orbit }, { "Code", Code }, { "Interface", Interface }, { "Bezier", Bezier }, { "Silk", Silk }, { "Hearts", Hearts }, { "Blossom", Blossom }, { "Together", Together }, { "Rain", Rain }, { "Moon Cat", Cat }, { "Ducks", Ducks }, { "Floating", Floating }, { "Mist", Mist } };
         public static IEnumerable<string> Names { get { return map.Keys; } }
         public static bool Has(string n) { return map.ContainsKey(n); }
         static Brush B(string c) { return UI.B(c); }
@@ -125,7 +126,7 @@ namespace AshikuOS
         }
 
         // The whole picture at rest, for thumbnails, glass and screens where nothing moves.
-        public static BitmapSource Paint(string n, int w, int h) { return Render(d => { double k = Math.Max(w / W, h / H); d.PushTransform(new TranslateTransform((w - W * k) / 2, (h - H * k) / 2)); d.PushTransform(new ScaleTransform(k, k)); foreach (var t in map[n]()) { if (t.Move == "shoot") continue; d.PushTransform(new TranslateTransform(t.X, t.Y)); t.Draw(d); d.Pop(); } d.Pop(); d.Pop(); }, w, h); }
+        public static BitmapSource Paint(string n, int w, int h) { return Render(d => { double k = Math.Max(w / W, h / H); d.PushTransform(new TranslateTransform((w - W * k) / 2, (h - H * k) / 2)); d.PushTransform(new ScaleTransform(k, k)); foreach (var t in map[n]()) { if (t.Move == "shoot" || t.Move == "ping") continue; var o = t.Keys == null ? new[] { 0, t.X, t.Y } : t.Keys[t.Move == "caret" ? t.Keys.Length - 2 : t.Move == "ease" ? 0 : t.Keys.Length / 2]; d.PushTransform(new TranslateTransform(o[1], o[2])); d.PushTransform(new RotateTransform(t.Move == "spin" ? t.Amp * t.Delay / t.Secs * 360 : 0)); t.Draw(d); d.Pop(); d.Pop(); } d.Pop(); d.Pop(); }, w, h); }
         static BitmapSource Render(Action<DrawingContext> f, int w, int h) { var v = new DrawingVisual(); using (var d = v.RenderOpen()) f(d); var r = new RenderTargetBitmap(w, h, 96, 96, PixelFormats.Pbgra32); r.Render(v); r.Freeze(); return r; }
 
         // One moving wallpaper on one screen.
@@ -141,18 +142,31 @@ namespace AshikuOS
                 at = screen; double k = Math.Max(screen.Width / W, screen.Height / H), ox = (screen.Width - W * k) / 2, oy = (screen.Height - H * k) / 2, px = App.S; View.Width = screen.Width; View.Height = screen.Height; View.ClipToBounds = true;
                 foreach (var z in map[name]())
                 {
-                    var t = z; var v = new DrawingVisual(); using (var d = v.RenderOpen()) t.Draw(d); var b = v.Drawing.Bounds; double over = t.Depth + (t.Move == "drift" ? t.Amp : 0) + 2; b.Offset(t.X, t.Y); b.Intersect(t.Move == "pour" ? new Rect(0, -H, W, 2 * H) : t.Move == "fall" || t.Move == "rise" || t.Move == "bob" || t.Move == "sway" ? new Rect(-400, -400, W + 800, H + 800) : new Rect(-over, -over, W + 2 * over, H + 2 * over)); if (b.IsEmpty || b.Width < 1 || b.Height < 1) continue; b.Inflate(1, 1); b.Offset(-t.X, -t.Y);
+                    var t = z; var v = new DrawingVisual(); using (var d = v.RenderOpen()) t.Draw(d); var b = v.Drawing.Bounds; double over = t.Depth + (t.Move == "drift" ? t.Amp : 0) + 2; b.Offset(t.X, t.Y); b.Intersect(t.Move == "pour" ? new Rect(0, -H, W, 2 * H) : t.Move == "fall" || t.Move == "rise" || t.Move == "bob" || t.Move == "sway" || t.Move == "spin" || t.Move == "ping" || t.Keys != null ? new Rect(-400, -400, W + 800, H + 800) : new Rect(-over, -over, W + 2 * over, H + 2 * over)); if (b.IsEmpty || b.Width < 1 || b.Height < 1) continue; b.Inflate(1, 1); b.Offset(-t.X, -t.Y);
                     double q = t.Move == "pour" ? px * .5 : px; /* rain is soft anyway, so it is kept at half size */ int w = (int)Math.Ceiling(b.Width * k * q), h = (int)Math.Ceiling(b.Height * k * q); var im = new Image { Width = w / q, Height = h / q, Stretch = Stretch.Fill, Source = Part(no++ + "/" + w + "x" + h, d => { d.PushTransform(new ScaleTransform(k * q, k * q)); d.PushTransform(new TranslateTransform(-b.X, -b.Y)); t.Draw(d); d.Pop(); d.Pop(); }, w, h) }; Canvas.SetLeft(im, ox + (t.X + b.X) * k); Canvas.SetTop(im, oy + (t.Y + b.Y) * k);
-                    var g = new TransformGroup(); if (t.Move == "sway") g.Children.Add(new RotateTransform(0, -b.X * k, -b.Y * k)); var mv = new TranslateTransform(); g.Children.Add(mv); if (t.Depth > 0) { var p = new TranslateTransform(); g.Children.Add(p); deep.Add(new KeyValuePair<double, TranslateTransform>(t.Depth * k, p)); } im.RenderTransform = g; View.Children.Add(im); if (t.Move != null) Motion(t, im, g, mv, k);
+                    var g = new TransformGroup(); if (t.Move == "sway" || t.Move == "spin") g.Children.Add(new RotateTransform(0, -b.X * k, -b.Y * k)); if (t.Move == "ping") g.Children.Add(new ScaleTransform(1, 1, -b.X * k, -b.Y * k)); var mv = new TranslateTransform(); g.Children.Add(mv); if (t.Depth > 0) { var p = new TranslateTransform(); g.Children.Add(p); deep.Add(new KeyValuePair<double, TranslateTransform>(t.Depth * k, p)); } im.RenderTransform = g; View.Children.Add(im); if (t.Move == "type") { var ct = new TranslateTransform(); im.Clip = new RectangleGeometry(new Rect(-w / q, 0, 2 * w / q, h / q), 0, 0, ct); Type(t, ct, -b.X * k, w / q, k); } else if (t.Move != null) Motion(t, im, g, mv, k);
                 }
             }
             static BitmapSource Part(string key, Action<DrawingContext> f, int w, int h) { BitmapSource b; if (!parts.TryGetValue(key, out b)) parts[key] = b = Render(f, w, h); return b; }
             static AnimationTimeline Wave(double a, double b, double secs, double delay, int fps) { var x = new DoubleAnimation(a, b, TimeSpan.FromSeconds(secs / 2)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever, EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut }, BeginTime = TimeSpan.FromSeconds(-delay) }; return x; }
             static AnimationTimeline Run(double a, double b, double secs, double delay, int fps) { var x = new DoubleAnimation(a, b, TimeSpan.FromSeconds(secs)) { RepeatBehavior = RepeatBehavior.Forever, BeginTime = TimeSpan.FromSeconds(-delay) }; return x; }
             static AnimationTimeline Show(double secs, double delay, params double[] kv) { var x = new DoubleAnimationUsingKeyFrames { Duration = TimeSpan.FromSeconds(secs), RepeatBehavior = RepeatBehavior.Forever, BeginTime = TimeSpan.FromSeconds(-delay) }; for (int i = 0; i < kv.Length; i += 2) x.KeyFrames.Add(new LinearDoubleKeyFrame(kv[i + 1], KeyTime.FromPercent(kv[i]))); return x; }
+            void Add(IAnimatable o, DependencyProperty p, AnimationTimeline a) { all.Children.Add(a); to.Add(c => o.ApplyAnimationClock(p, c)); }
+            static DoubleAnimationUsingKeyFrames Round(double secs, double delay) { return new DoubleAnimationUsingKeyFrames { Duration = TimeSpan.FromSeconds(secs), RepeatBehavior = RepeatBehavior.Forever, BeginTime = TimeSpan.FromSeconds(-delay) }; }
+            void Type(Thing t, TranslateTransform c, double left, double wide, double k)
+            {
+                var x = Round(t.Secs, t.Delay); int a = (int)t.Part[2], n = (int)t.Part[3]; x.KeyFrames.Add(new DiscreteDoubleKeyFrame(-wide, KeyTime.FromPercent(0))); for (int i = a; i <= n; i++) x.KeyFrames.Add(new DiscreteDoubleKeyFrame(left + i * t.Amp * k + 2 - wide, KeyTime.FromPercent(t.Part[0] + (t.Part[1] - t.Part[0]) * (i - a) / Math.Max(1, n - a)))); x.KeyFrames.Add(new DiscreteDoubleKeyFrame(-wide, KeyTime.FromPercent(.98))); Add(c, TranslateTransform.XProperty, x);
+            }
+            void Follow(Thing t, Image im, TranslateTransform mv, double k)
+            {
+                var x = Round(t.Secs, t.Delay); var y = Round(t.Secs, t.Delay); foreach (var z in t.Keys) { var at = KeyTime.FromPercent(z[0]); Func<double, DoubleKeyFrame> f = v => t.Move == "caret" ? new DiscreteDoubleKeyFrame(v * k, at) : t.Move == "ease" ? (DoubleKeyFrame)new SplineDoubleKeyFrame(v * k, at, new KeySpline(.45, 0, .15, 1)) : new LinearDoubleKeyFrame(v * k, at); x.KeyFrames.Add(f(z[1])); y.KeyFrames.Add(f(z[2])); }
+                Add(mv, TranslateTransform.XProperty, x); Add(mv, TranslateTransform.YProperty, y); double end = t.Keys[t.Keys.Length - 1][0]; if (t.Move == "path") Add(im, UIElement.OpacityProperty, Show(t.Secs, t.Delay, 0, 0, end * .1, 1, end * .88, 1, end, 0, 1, 0));
+                if (t.Move == "caret") { var o = Round(1.1, 0); o.KeyFrames.Add(new DiscreteDoubleKeyFrame(1, KeyTime.FromPercent(0))); o.KeyFrames.Add(new DiscreteDoubleKeyFrame(0, KeyTime.FromPercent(.6))); Add(im, UIElement.OpacityProperty, o); }
+            }
             void Motion(Thing t, Image im, TransformGroup g, TranslateTransform mv, double k)
             {
-                Action<IAnimatable, DependencyProperty, AnimationTimeline> add = (o, p, a) => { all.Children.Add(a); to.Add(c => o.ApplyAnimationClock(p, c)); }; var X = TranslateTransform.XProperty; var Y = TranslateTransform.YProperty; var O = UIElement.OpacityProperty; double m = t.Amp * k;
+                Action<IAnimatable, DependencyProperty, AnimationTimeline> add = (o, p, a) => { all.Children.Add(a); to.Add(c => o.ApplyAnimationClock(p, c)); }; var X = TranslateTransform.XProperty; var Y = TranslateTransform.YProperty; var O = UIElement.OpacityProperty; double m = t.Amp * k; if (t.Keys != null) { Follow(t, im, mv, k); return; } if (t.Move == "spin") { add(g.Children[0], RotateTransform.AngleProperty, Run(0, t.Amp < 0 ? -360 : 360, t.Secs, t.Delay, 30)); return; }
+                if (t.Move == "ping") { add(g.Children[0], ScaleTransform.ScaleXProperty, Run(.45, 1.25, t.Secs, t.Delay, 30)); add(g.Children[0], ScaleTransform.ScaleYProperty, Run(.45, 1.25, t.Secs, t.Delay, 30)); add(im, O, Show(t.Secs, t.Delay, 0, 0, .25, 1, 1, 0)); return; }
                 if (t.Move == "bob") add(mv, Y, Wave(-m, m, t.Secs, t.Delay, 30)); else if (t.Move == "drift") add(mv, X, Wave(-m, m, t.Secs, t.Delay, 24)); else if (t.Move == "sway") add(g.Children[0], RotateTransform.AngleProperty, Wave(-t.Amp, t.Amp, t.Secs, t.Delay, 30)); else if (t.Move == "twinkle") add(im, O, Wave(1, .15, t.Secs, t.Delay, 12));
                 else if (t.Move == "rise") { add(mv, Y, Run(0, -m, t.Secs, t.Delay, 30)); add(mv, X, Wave(-6, 6, t.Secs / 2, t.Delay, 30)); add(im, O, Show(t.Secs, t.Delay, 0, 0, .18, 1, .6, .9, 1, 0)); } else if (t.Move == "pour") add(mv, Y, Run(0, m, t.Secs, t.Delay, 40));
                 else if (t.Move == "fall") { double y0 = -(t.Y + 60) * k, y1 = (H - t.Y + 60) * k; add(mv, Y, Run(y0, y1, t.Secs, t.Delay, 30)); add(mv, X, Wave(-m, m, t.Secs * .45, t.Delay, 30)); } else if (t.Move == "shoot") { im.Opacity = 0; add(mv, X, Show(t.Secs, t.Delay, 0, 0, .9, 0, 1, -m)); add(mv, Y, Show(t.Secs, t.Delay, 0, 0, .9, 0, 1, m * .445)); add(im, O, Show(t.Secs, t.Delay, 0, 0, .9, 0, .93, 1, 1, 0)); }

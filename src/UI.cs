@@ -43,7 +43,7 @@ namespace AshikuOS
         // Sizes at which small letters fill whole pixels (see tools/make-fonts.py), so text is sharp and easy to read.
         public static double Size(double z) { return z >= 19 ? z : (z < 10.5 ? 12.25 : z < 12.3 ? 14 : z < 14.3 ? 15.75 : 17.5) + 1.75 * Lettering.Step; }
         // Thin strokes turn grey on an ordinary screen, so small text is never lighter than Medium.
-        static FontWeight Heavier(FontWeight w, double size) { int k = Lettering.Weight, o = w.ToOpenTypeWeight(); return size >= 19 ? w : o < 500 ? (k == 0 ? FontWeights.Normal : k == 1 ? FontWeights.Medium : FontWeights.SemiBold) : k == 2 && o < 700 ? FontWeights.Bold : w; }
+        static FontWeight Heavier(FontWeight w, double size) { int k = Lettering.Weight, o = w.ToOpenTypeWeight(); if (o == 600 && k == 0 && Lettering.Name == "Rubik") return FontWeights.Medium; /* it has no SemiBold, and Bold is too heavy next to thin text */ return size >= 19 ? w : o < 500 ? (k == 0 ? FontWeights.Normal : k == 1 ? FontWeights.Medium : FontWeights.SemiBold) : k == 2 && o < 700 ? FontWeights.Bold : w; }
         public static TextBlock T(string s, double size, Brush b, FontWeight? w = null)
         {
             var t = new TextBlock { Text = s, FontSize = Size(size), Foreground = b, FontFamily = size >= 19 ? Big : Font, FontWeight = Heavier(w ?? FontWeights.Normal, size), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis }; Lettering.Dress(t); return t;

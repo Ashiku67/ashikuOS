@@ -32,8 +32,8 @@ namespace AshikuOS
             bool lt = UI.TopIsLight && !UI.Dark; bg.Background = Frost ? UI.WallGlass(0, 0, UI.PW, H * 6) : UI.B("#01000000"); shade.Background = Frost ? Glass(lt) : UI.Dark ? UI.B("#30000000") : UI.B("#06FFFFFF"); shade.BorderBrush = UI.B(lt ? "#A8FFFFFF" : "#40FFFFFF"); shade.BorderThickness = new Thickness(0, 0, 0, Frost ? 1 : 0);
             left.Children.Clear(); lights = new Lights { Target = delegate { return maxWin; }, Margin = new Thickness(0, 0, 6, 0), Visibility = maxWin == IntPtr.Zero ? Visibility.Collapsed : Visibility.Visible }; left.Children.Add(lights); right.Children.Clear(); titles.Clear();
             Add(left, "logo", new Path { Data = Icons.Logo, Fill = Ink, VerticalAlignment = VerticalAlignment.Center, Width = 25, Height = 13, Stretch = Stretch.Uniform }, LogoMenu);
-            appName = UI.T(cur.Name, 14, Ink, FontWeights.Bold); Add(left, "app", appName, AppMenu);
-            foreach (var p in new[] { Tuple.Create("File", (Func<List<MItem>>)FileMenu), Tuple.Create("Edit", (Func<List<MItem>>)EditMenu), Tuple.Create("View", (Func<List<MItem>>)ViewMenu), Tuple.Create("Go", (Func<List<MItem>>)GoMenu), Tuple.Create("Window", (Func<List<MItem>>)WindowMenu), Tuple.Create("Help", (Func<List<MItem>>)HelpMenu) }) Add(left, p.Item1, UI.T(p.Item1, 14, Ink), p.Item2);
+            appName = UI.T(cur.Name, 12, Ink, FontWeights.SemiBold); Add(left, "app", appName, AppMenu);
+            foreach (var p in new[] { Tuple.Create("File", (Func<List<MItem>>)FileMenu), Tuple.Create("Edit", (Func<List<MItem>>)EditMenu), Tuple.Create("View", (Func<List<MItem>>)ViewMenu), Tuple.Create("Go", (Func<List<MItem>>)GoMenu), Tuple.Create("Window", (Func<List<MItem>>)WindowMenu), Tuple.Create("Help", (Func<List<MItem>>)HelpMenu) }) Add(left, p.Item1, UI.T(p.Item1, 12, Ink), p.Item2);
             titles["Go"].Visibility = cur == Apps.Finder ? Visibility.Visible : Visibility.Collapsed;
             bat = UI.T("", 12, Ink); if (System.Windows.Forms.SystemInformation.PowerStatus.BatteryChargeStatus != System.Windows.Forms.BatteryChargeStatus.NoSystemBattery) AddPop(right, "battery", bat, delegate { Go("ms-settings:batterysaver"); return null; });
             if (Lightshot.Here) AddPop(right, "shot", new Path { Width = 15, Height = 15, Stroke = Ink, StrokeThickness = 1.3, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round, VerticalAlignment = VerticalAlignment.Center, Data = Geometry.Parse("M1.2,14 L8.8,6 M3.4,11.6 C2,7.4 5.6,2 13.8,1 C14.2,6.4 11.6,11.4 5.6,11.8 L3.4,11.6 M6.6,8.4 L10.6,8 M8,6.8 L8.3,4.2") }, delegate { Lightshot.Shoot(); return null; });
@@ -42,7 +42,7 @@ namespace AshikuOS
             var cc = new Canvas { Width = 17, Height = 14, VerticalAlignment = VerticalAlignment.Center };
             for (int i = 0; i < 2; i++) { var r = new Rectangle { Width = 16, Height = 6, RadiusX = 3, RadiusY = 3, Stroke = Ink, StrokeThickness = 1.3 }; Canvas.SetTop(r, i * 7.8); cc.Children.Add(r); var e = new Ellipse { Width = 6, Height = 6, Fill = Ink }; Canvas.SetTop(e, i * 7.8); Canvas.SetLeft(e, i == 0 ? 0 : 10); cc.Children.Add(e); }
             AddPop(right, "cc", cc, delegate { return new ControlCentre().P; });
-            clock = UI.T("", 14, Ink, FontWeights.Medium); AddPop(right, "clock", clock, delegate { return CalendarPop.Make(); }); Clock();
+            clock = UI.T("", 12, Ink, FontWeights.Medium); AddPop(right, "clock", clock, delegate { return CalendarPop.Make(); }); Clock();
         }
 
         // Light on the upper edge, clear in the middle, a glow along the bottom: a strip of glass rather than a painted bar.
@@ -75,8 +75,8 @@ namespace AshikuOS
             var ps = System.Windows.Forms.SystemInformation.PowerStatus; bat.Text = Math.Round(ps.BatteryLifePercent * 100) + "%" + (ps.PowerLineStatus == System.Windows.Forms.PowerLineStatus.Online ? " ⚡" : "");
         }
         public void Net(bool up, bool wifi) { net.Data = wifi || !up ? Fan : Wire; net.Opacity = up ? 1 : .35; }
-        // The screen you are not working on shows its own app, dimmed.
-        public void Focus(bool on) { left.Opacity = right.Opacity = on ? 1 : .7; }
+        // Every screen looks the same; only the coloured buttons show which one you are working on.
+        public void Focus(bool on) { }
         public void SetApp(AppInfo a, IntPtr h) { cur = a; curWin = h; if (appName.Text != a.Name) { appName.Text = a.Name; titles["Go"].Visibility = a == Apps.Finder ? Visibility.Visible : Visibility.Collapsed; } }
 
         public static void Go(string uri) { if (!SettingsWin.Take(uri)) Raw(uri); }

@@ -9,6 +9,8 @@ Free and open source. A macOS-style desktop for Windows 10 and 11: menu bar, Doc
 | ![Settings](docs/settings.png) | ![Preview](docs/preview.png) |
 | ![Widgets](docs/widgets.png) | ![Text](docs/text.png) |
 
+![Moving wallpapers](docs/wallpapers.jpg)
+
 ## Install
 
 1. Download `ashikuOS-Setup.exe` from the [latest release](https://github.com/Ashiku67/ashikuOS/releases/latest).
@@ -22,7 +24,8 @@ To remove it, use Windows Settings > Apps, or run `Uninstall.exe` in `%LOCALAPPD
 
 ## Make it yours
 
-- **Wallpapers that move:** Hearts, Blossom, Together, Rain, Moon Cat, Ducks, Floating and Mist. They follow the mouse a little and stop while a window covers them.
+- **Wallpapers that move:** Circuit, Orbit, Code, Interface, Bezier, Silk, Hearts, Blossom, Together, Rain, Moon Cat, Ducks, Floating and Mist. They follow the mouse a little and stop while a window covers them.
+- **Your picture:** your Windows profile picture shows in System Settings, or choose another one.
 - **Text:** choose the font, size, thickness, letter edges, line spacing and kerning. Letter and word spacing work with ashikuOS, Inter, Poppins and Rubik.
 - **Widgets:** clock (analog or digital), date, computer, calendar, note, photo and battery. Right-click a widget to change, move or remove it.
 - **Startup and lock screen:** a dark startup screen with a soft tune, and an optional matching lock screen picture.

@@ -77,7 +77,7 @@ namespace AshikuOS
             new Sec { Name = "Mouse", Glyph = 0xE962, Color = "#8E8E93", Words = "pointer tracking speed scroll cursor", Make = r => { Card(r, "", "Tracking speed", Slider(230, (Read(0x70) - 1) / 19.0, q => Put(0x71, 0, (IntPtr)(1 + (int)Math.Round(q * 19)), 3)), "Scrolling speed", Slider(230, (Read(0x68) - 1) / 14.0, q => Put(0x69, 1 + (int)Math.Round(q * 14), IntPtr.Zero, 3)), "Black pointer", Flag("cursor", "1", delegate { if (Pointer.On) Pointer.Apply(); else Pointer.Restore(); })); Card(r, "More", "Buttons and pointer size", Link("ms-settings:mousetouchpad")); } },
             new Sec { Name = "Printers", Glyph = 0xE749, Color = "#8E8E93", Words = "scanner print", Make = r => { Card(r, "", "Printers and scanners", Link("ms-settings:printers")); } }, null,
             new Sec { Name = "Apps", Glyph = 0xE71D, Color = "#0A84FF", Words = "uninstall default startup", Make = r => { Card(r, "", "Installed apps", Link("ms-settings:appsfeatures"), "Default apps", Link("ms-settings:defaultapps"), "Apps that open at login", Link("ms-settings:startupapps")); } },
-            new Sec { Name = "Users", Glyph = 0xE77B, Color = "#0A84FF", Words = "account password sign in", Make = r => { Card(r, "", "Signed in as", Say(Environment.UserName)); Card(r, "Account", "Your account", Link("ms-settings:yourinfo"), "Password and sign-in", Link("ms-settings:signinoptions"), "Other users", Link("ms-settings:otherusers")); } },
+            new Sec { Name = "Users", Glyph = 0xE77B, Color = "#0A84FF", Words = "account password sign in profile picture photo", Make = Users },
             new Sec { Name = "Privacy & Security", Glyph = 0xE72E, Color = "#0A84FF", Words = "camera microphone location antivirus firewall", Make = r => { Card(r, "Privacy", "Location", Link("ms-settings:privacy-location"), "Camera", Link("ms-settings:privacy-webcam"), "Microphone", Link("ms-settings:privacy-microphone"), "All permissions", Link("ms-settings:privacy")); Card(r, "Security", "Windows Security", Link("windowsdefender:")); } },
             new Sec { Name = "Energy", Glyph = 0xE945, Color = "#34C759", Words = "battery power sleep", Make = r => { Card(r, "", "Screen, sleep and power mode", Link("ms-settings:powersleep")); } } };
 
@@ -139,6 +139,13 @@ namespace AshikuOS
             if (Lettering.Spaced) Card(r, "Spacing", "Space between letters", Slider(200, (Lettering.Letter + .02) / .12, q => { q = Math.Abs(q - .1667) < .03 ? .1667 : q; Conf.Set("letter", Conf.S(q * .12 - .02)); Relet(350); }), "Space between words", Slider(200, Lettering.Word / .4, q => { Conf.Set("word", Conf.S(q * .4)); Relet(350); })); else Note(r, "Letter and word spacing work with ashikuOS and the other fonts that come with it, not with Windows fonts.");
             Card(r, "", "Back to how it was", Button("Reset", delegate { Lettering.Reset(); Relet(1); })); Note(r, "Folder windows that are already open change when you open them again.");
         }
+        static void Users(StackPanel r)
+        {
+            var f = Face.Round(96); f.HorizontalAlignment = HorizontalAlignment.Center; f.Margin = new Thickness(0, 14, 0, 8); r.Children.Add(f); var n = UI.T(Environment.UserName, 17, UI.Text, FontWeights.SemiBold); n.HorizontalAlignment = HorizontalAlignment.Center; n.Margin = new Thickness(0, 0, 0, 6); r.Children.Add(n);
+            var choose = Button("Choose…", delegate { if (Face.Pick(W)) { Go("Users"); } }); if (Face.Chosen) Card(r, "Picture", "Use a picture of your own", choose, "Back to my Windows picture", Button("Reset", delegate { Face.Reset(); Go("Users"); })); else Card(r, "Picture", "Use a picture of your own", choose);
+            Card(r, "", "Picture on the Windows sign-in screen", Link("ms-settings:yourinfo")); Note(r, "ashikuOS shows your Windows picture unless you choose another one here. The sign-in screen always shows the Windows one.");
+            Card(r, "Account", "Password and sign-in", Link("ms-settings:signinoptions"), "Other users", Link("ms-settings:otherusers"));
+        }
         static void Lock(StackPanel r)
         {
             var g = new Grid { Width = 420, Height = 236, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 12, 0, 4) }; g.Children.Add(new Border { CornerRadius = new CornerRadius(12), BorderBrush = UI.Line, BorderThickness = new Thickness(1), Background = new ImageBrush(LockScreen.Picture(840, 472)) { Stretch = Stretch.UniformToFill } });
@@ -157,13 +164,13 @@ namespace AshikuOS
                 var t = UI.T(k == "Mine" ? "My picture" : k, 12, UI.Text, on ? FontWeights.SemiBold : FontWeights.Normal); t.HorizontalAlignment = HorizontalAlignment.Center; v.Children.Add(t); UI.Click(v, delegate { Conf.Set("wall", k); App.Repaper(); Go("Wallpaper"); }); p.Children.Add(v);
             }
             r.Children.Add(p); Card(r, "", "Moving wallpapers move", Flag("motion", "1", App.Repaper), "Use a picture of your own", Button("Choose…", delegate { var f = new Microsoft.Win32.OpenFileDialog { Title = "Choose a wallpaper", Filter = "Pictures|*.jpg;*.jpeg;*.png;*.bmp" }; if (f.ShowDialog(W) != true) return; Conf.Set("wallfile", f.FileName); Conf.Set("wall", "Mine"); App.Repaper(); Go("Wallpaper"); }));
-            Note(r, "Hearts, Blossom, Together, Rain, Moon Cat, Ducks, Floating and Mist are alive: they move, and follow the mouse a little. They stop while a window covers them. Only the ashikuOS desktop changes. Your Windows wallpaper stays as it is and comes back when you quit.");
+            Note(r, "Circuit, Orbit, Code, Interface, Bezier, Silk, Hearts, Blossom, Together, Rain, Moon Cat, Ducks, Floating and Mist are alive: they move, and follow the mouse a little. They stop while a window covers them. Only the ashikuOS desktop changes. Your Windows wallpaper stays as it is and comes back when you quit.");
         }
 
         static void Side()
         {
             side.Children.Clear(); string q = query.Trim().ToLowerInvariant();
-            if (q == "") { var me = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(6, 4, 0, 12), Background = Brushes.Transparent }; me.Children.Add(new Border { Width = 40, Height = 40, CornerRadius = new CornerRadius(20), Background = Icons.Grad("#A8B0BF", "#7C8596"), Child = UI.G(0xE77B, 19, Brushes.White) }); var v = new StackPanel { Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center }; v.Children.Add(UI.T(Environment.UserName, 13.5, UI.Text, FontWeights.SemiBold)); v.Children.Add(UI.T("This computer", 11.5, UI.Sub)); me.Children.Add(v); UI.Click(me, delegate { Go("Users"); }); side.Children.Add(me); }
+            if (q == "") { var me = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(6, 4, 0, 12), Background = Brushes.Transparent }; me.Children.Add(Face.Round(40)); var v = new StackPanel { Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center }; v.Children.Add(UI.T(Environment.UserName, 13.5, UI.Text, FontWeights.SemiBold)); v.Children.Add(UI.T("This computer", 11.5, UI.Sub)); me.Children.Add(v); UI.Click(me, delegate { Go("Users"); }); side.Children.Add(me); }
             foreach (var z in secs)
             {
                 if (z == null) { if (q == "") side.Children.Add(new Border { Height = 12 }); continue; } if (q != "" && !(z.Name.ToLowerInvariant() + " " + z.Words).Contains(q)) continue; var s = z; bool on = s.Name == at; var h = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(7, 0, 0, 0) };
