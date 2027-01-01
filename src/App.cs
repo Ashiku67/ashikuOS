@@ -13,14 +13,14 @@ using System.Windows.Threading;
 
 [assembly: System.Reflection.AssemblyTitle("ashikuOS launcher")]
 [assembly: System.Reflection.AssemblyProduct("ashikuOS")]
-[assembly: System.Reflection.AssemblyVersion("2.9.1.0")]
-[assembly: System.Reflection.AssemblyFileVersion("2.9.1.0")]
+[assembly: System.Reflection.AssemblyVersion("2.9.2.0")]
+[assembly: System.Reflection.AssemblyFileVersion("2.9.2.0")]
 
 namespace AshikuOS
 {
     static class App
     {
-        public const string Version = "2.9.1"; public static bool Test; public static double S = 1; public static readonly uint Pid = (uint)Process.GetCurrentProcess().Id;
+        public const string Version = "2.9.2"; public static bool Test; public static double S = 1; public static readonly uint Pid = (uint)Process.GetCurrentProcess().Id;
         public static Dock Dock; static readonly List<MenuBar> bars = new List<MenuBar>(); public static List<MenuBar> Bars { get { return bars; } } static AppBar dockStrip; static readonly List<Desk> desks = new List<Desk>(); static DateTime iconDay = DateTime.Today; static readonly List<AppBar> strips = new List<AppBar>(); static Application app; static DispatcherTimer tick; static bool keepTaskbar, quitting; static uint cmdMsg, tbMsg; static string file; static string[] frameTest; static int netTick; static IntPtr hot; const string SinkName = "ashikuOS.sink"; static HwndSource sink;
         public static string SpotKey = "Alt+Space";
         static readonly string Exe = typeof(App).Assembly.Location;
@@ -36,13 +36,13 @@ namespace AshikuOS
             if (a.Length == 2 && a[0] == "--guard") { int code = 0; double ran = 0; try { var p = Process.GetProcessById(int.Parse(a[1])); IntPtr ph = p.Handle; DateTime from = p.StartTime; p.WaitForExit(); ran = (DateTime.Now - from).TotalSeconds; GetExitCodeProcess(ph, out code); } catch { }
                 Pointer.Restore(); if (!File.Exists(Path.Combine(Conf.Dir, "taskbar.txt"))) return 0; Taskbar.Restore();
                 // It ended by itself: start it again, unless it had only just opened, or someone ended it in Task Manager (code 1).
-                if (code != 0 && code != 1 && ran > 60) { Conf.Log(new Exception("ashikuOS ended unexpectedly, code 0x" + code.ToString("X8") + "; started again")); Process.Start(new ProcessStartInfo(Exe) { UseShellExecute = false }); } return 0;
+                if (code != 0 && code != 1 && code != 0x40010004 /* Windows is shutting down */ && ran > 60) { Conf.Log(new Exception("ashikuOS ended unexpectedly, code 0x" + code.ToString("X8") + "; started again")); Process.Start(new ProcessStartInfo(Exe) { UseShellExecute = false }); } return 0;
             }
             if (a.Length == 4 && a[0] == "--frametest") frameTest = a; Test = a.Length == 2 && a[0] == "--selftest"; file = Test ? a[1] : null;
             if (Test && a[1].EndsWith("dark")) UI.Dark = true;
             cmdMsg = N.RegisterWindowMessage("ashikuOS.command"); tbMsg = N.RegisterWindowMessage("TaskbarCreated");
             bool first = true; Mutex mx = Test || frameTest != null ? null : new Mutex(true, "ashikuOS.single", out first);
-            if (!first) { int c = a.Contains("--quit") ? 1 : a.Contains("--spotlight") ? 2 : a.Contains("--mission") ? 4 : a.Contains("--finder") ? 5 : a.Contains("--genie") ? 6 : a.Contains("--measure") ? 7 : a.Contains("--settings") ? 8 : 3; IntPtr arg = c == 6 ? (IntPtr)long.Parse(a[1]) : IntPtr.Zero; IntPtr to = N.FindWindow(null, SinkName); if (c > 1) N.AllowSetForegroundWindow(-1); N.PostMessage(to, cmdMsg, (IntPtr)c, arg); return 0; }
+            if (!first && a.Contains("--login")) return 0; if (!first) { int c = a.Contains("--quit") ? 1 : a.Contains("--spotlight") ? 2 : a.Contains("--mission") ? 4 : a.Contains("--finder") ? 5 : a.Contains("--genie") ? 6 : a.Contains("--measure") ? 7 : a.Contains("--settings") ? 8 : 3; IntPtr arg = c == 6 ? (IntPtr)long.Parse(a[1]) : IntPtr.Zero; IntPtr to = N.FindWindow(null, SinkName); if (c > 1) N.AllowSetForegroundWindow(-1); N.PostMessage(to, cmdMsg, (IntPtr)c, arg); return 0; }
             if (a.Contains("--quit")) return 0; if (first && !Test && frameTest == null && Updates.AtStart()) return 0;
             keepTaskbar = a.Contains("--keep-taskbar"); app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
             app.DispatcherUnhandledException += delegate(object s, DispatcherUnhandledExceptionEventArgs e) { Conf.Log(e.Exception); e.Handled = true; if (Test) app.Shutdown(1); };
@@ -53,7 +53,7 @@ namespace AshikuOS
         {
             using (var g = System.Drawing.Graphics.FromHwnd(IntPtr.Zero)) S = g.DpiX / 96.0;
             if (frameTest != null) { FrameTest(); return; }
-            if (!Test && !keepTaskbar && Boot.On) { calm = true; Boot.Play(false); }
+            if (!Test && !keepTaskbar && Boot.On) { calm = true; Boot.Play(false); } if (!Test && !keepTaskbar) Login.WaitForWindows();
             if (Conf.Get("soft", Light ? "1" : "0") == "1") RenderOptions.ProcessRenderMode = RenderMode.SoftwareOnly;
             Daylight.Begin(); UI.LoadWall(); Build();
             var t = new Thread(delegate()
@@ -156,12 +156,13 @@ namespace AshikuOS
         public static void ToggleLogin() { SetLogin(!File.Exists(LoginLink)); }
         public static void SetLogin(bool on)
         {
-            Conf.Set("login", on ? "1" : "0"); try { if (!on) { if (File.Exists(LoginLink)) File.Delete(LoginLink); return; } dynamic sh = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell")); dynamic k = sh.CreateShortcut(LoginLink); k.TargetPath = Exe; k.WorkingDirectory = Path.GetDirectoryName(Exe); k.Save(); } catch (Exception e) { Conf.Log(e); }
+            Conf.Set("login", on ? "1" : "0"); try { if (!on) { Login.Drop(); if (File.Exists(LoginLink)) File.Delete(LoginLink); return; } dynamic sh = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell")); dynamic k = sh.CreateShortcut(LoginLink); k.TargetPath = Exe; k.WorkingDirectory = Path.GetDirectoryName(Exe); k.Arguments = "--login"; k.Save(); Login.Keep(Exe); } catch (Exception e) { Conf.Log(e); }
         }
         // Puts the login shortcut back when it was lost, or when the program has moved to another folder.
         static void KeepLogin()
         {
-            try { if (Conf.Get("login", "") != "1") return; if (File.Exists(LoginLink)) { dynamic sh = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell")); if (string.Equals((string)sh.CreateShortcut(LoginLink).TargetPath, Exe, StringComparison.OrdinalIgnoreCase)) return; } SetLogin(true); } catch (Exception e) { Conf.Log(e); }
+            try { string had = null, args = ""; if (File.Exists(LoginLink)) { dynamic sh = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell")); dynamic k = sh.CreateShortcut(LoginLink); had = k.TargetPath; args = k.Arguments; }
+                bool mine = string.Equals(had, Exe, StringComparison.OrdinalIgnoreCase); if (Conf.Get("login", "") != "1" && !(mine && Conf.Get("login", "") == "")) return; if (mine && args == "--login") Login.Keep(Exe); else SetLogin(true); } catch (Exception e) { Conf.Log(e); }
         }
         public static void Power(string f) { Process.Start(new ProcessStartInfo("shutdown.exe", f + " /t 0") { UseShellExecute = false, CreateNoWindow = true }); }
         static void Cleanup() { if (quitting) return; quitting = true; Notes.Stop(); if (tick != null) tick.Stop(); Keys2.Stop(); Pointer.Restore(); FinderWin.CloseAll(); try { Teardown(); } catch (Exception e) { Conf.Log(e); } if (Taskbar.Hidden) Taskbar.Restore(); }

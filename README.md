@@ -79,6 +79,7 @@ To remove it, first switch off both options in System Settings > Lock Screen if 
 - **Text:** choose the font, size, thickness, letter edges, line spacing and kerning. Letter and word spacing work with ashikuOS, Inter, Poppins and Rubik.
 - **Widgets:** clock (analog or digital), date, computer, calendar, note, photo and battery. Right-click a widget to change, move or remove it.
 - **Startup and lock screen:** a dark startup screen with a soft tune, and an optional matching lock screen picture.
+- **Open at login:** in System Settings > General. ashikuOS then starts through a task of your own in Windows Task Scheduler, because Windows opens the programs in its Startup list one after the other and can take minutes. Switching it off, or uninstalling, removes the task.
 - **Light mode** for slower computers, in System Settings > General. It turns itself on with 2 processor cores or about 4 GB of memory.
 
 ## Use

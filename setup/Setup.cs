@@ -75,6 +75,7 @@ static class Setup
         {
             string l = Path.Combine(Dir(f), "ashikuOS.lnk"); if (!File.Exists(l)) continue; dynamic sh = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell")); string t = sh.CreateShortcut(l).TargetPath; if (string.Equals(t, Exe, StringComparison.OrdinalIgnoreCase)) File.Delete(l);
         }
+        try { dynamic ts = Activator.CreateInstance(Type.GetTypeFromProgID("Schedule.Service")); ts.Connect(); dynamic tf = ts.GetFolder("\\"); string tn = "ashikuOS at login (" + Environment.UserName + ")"; if (string.Equals((string)tf.GetTask(tn).Definition.Actions.Item(1).Path, Exe, StringComparison.OrdinalIgnoreCase)) tf.DeleteTask(tn, 0); } catch (Exception) { /* there is none */ }
         // Only what ashikuOS put there itself; anything else in the folder stays.
         foreach (string f in new[] { "ashikuOS.exe", "Uninstall.exe", "Restore taskbar.bat", "Export icons from my Mac.command", "LICENSE", "README.md", "Uninstall.bat", "uninstall.ps1" }) for (int i = 0; i < 20; i++) try { File.Delete(Path.Combine(to, f)); break; } catch (Exception) { Thread.Sleep(200); }
         string d = Path.Combine(to, "data"); if (Directory.Exists(d)) Directory.Delete(d, true); if (Directory.Exists(to) && !Directory.EnumerateFileSystemEntries(to).Any()) Directory.Delete(to);
