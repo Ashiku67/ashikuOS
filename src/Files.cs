@@ -120,10 +120,6 @@ namespace AshikuOS
         {
             try { if (!Clipboard.ContainsFileDropList()) return; var l = Clipboard.GetFileDropList().Cast<string>().ToList(); var m = Clipboard.GetData("Preferred DropEffect") as MemoryStream; if (m != null && m.ReadByte() == 2) { Move(l, dir); Clipboard.Clear(); } else Copy(l, dir); } catch (Exception e) { Conf.Log(e); }
         }
-        public static void Drop(DragEventArgs e, string dir)
-        {
-            var l = e.Data.GetData(DataFormats.FileDrop) as string[]; if (l == null || dir == null) return; e.Handled = true; bool copy = (e.KeyStates & DragDropKeyStates.ControlKey) != 0 || !string.Equals(Path.GetPathRoot(l[0]), Path.GetPathRoot(dir), StringComparison.OrdinalIgnoreCase); if (copy) Copy(l, dir); else Move(l, dir);
-        }
 
         public static List<MItem> Menu(List<FI> s, Action<FI> rename)
         {

@@ -29,7 +29,7 @@ Free and open source. A macOS-style desktop for Windows 10 and 11: menu bar, Doc
 - **Every app looks at home.** Red, yellow and green buttons on the left, by one rule for all apps: browsers, Adobe, Slack, dialogs, and older tools that draw their own window. It does not go by a list of names, so apps you install later follow it too.
 - **A real Dock.** Magnification, running dots, recent apps, drag to reorder, hide by itself, on the left, bottom or right.
 - **Finder instead of Explorer.** Icons, list and columns, Quick Look with the space bar, favourites from Quick access. Click a PDF, Word, text or picture file in columns and see it at the side. Sort by date and files stand under Today, Yesterday and so on. Paste a path to go straight to a folder.
-- **Files the way your hands know them.** Select several with Ctrl, Shift or by drawing a rectangle, on the desktop and in Finder. Delete moves them to the Trash, Ctrl+Z brings them back. It also undoes a copy, a move, a new name and a new folder.
+- **Files the way your hands know them.** Select several with Ctrl, Shift or by drawing a rectangle, on the desktop and in Finder. Drag them into a folder, onto the Trash in the Dock, or to any place on the desktop, and they stay there. Delete moves them to the Trash, Ctrl+Z brings them back. It also undoes a copy, a move, a new name and a new folder.
 - **Find anything fast.** Alt+Space opens Spotlight: apps, files, sums and web search.
 - **All windows at a glance.** Mission Control, a Mac-style Alt+Tab, and a genie effect when you minimise.
 - **A desktop that moves.** 15 animated wallpapers and 7 widgets.
@@ -92,6 +92,7 @@ To remove it, first switch off the options in System Settings > Lock Screen if y
 - Taskbar stuck hidden: run `Restore taskbar.bat`.
 - Spotlight: Alt+Space. Launchpad: the Windows key or Ctrl+Alt+L (the Start menu is still there with Ctrl+Esc). Mission Control: Win+Tab. App switcher: Alt+Tab.
 - Files, on the desktop and in Finder: Ctrl+A selects all, Delete moves to the Trash, Ctrl+Z undoes and Ctrl+Y does it again. This covers what you did in ashikuOS since it was opened, not what was done in File Explorer.
+- Dragging files moves them on the same disk and copies them to another disk. Hold Ctrl to copy, Shift to move. Desktop icons stand in a grid; right-click the desktop > **Clean Up** sorts them again.
 - Finder: Space for Quick Look, F2 to rename, F5 to refresh, Ctrl+1/2/3 for icons, list and columns. Paste a copied path with Ctrl+V, or press Ctrl+L to type one. Ctrl+Shift+. shows hidden folders. Drag the edge of a column to make it wider; double-click it to fit the names. Folders pinned to Quick access appear under Favourites.
 - The first start asks whether to keep **Refresh** in right-click menus. Change it later in System Settings > Desktop & Dock.
 - Preview: arrow keys for the next picture, wheel to zoom, Ctrl+R to rotate the view. The file itself is not changed.

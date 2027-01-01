@@ -46,6 +46,10 @@ namespace AshikuOS
             cv.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e) { press = hover; pressAt = e.GetPosition(cv); size0 = Conf.Num("size", 54); sizing = hover != null && hover.Sep ? hover : null; cv.CaptureMouse(); };
             cv.MouseLeftButtonUp += Up; cv.LostMouseCapture += delegate { press = null; drag = null; sizing = null; };
             cv.MouseRightButtonUp += delegate { if (hover != null && !hover.Sep) Menu(hover); else DockMenu(); };
+            // Files dropped on the Trash go there.
+            Func<DragEventArgs, bool> bin = e => { var p = e.GetPosition(trash.El); return trash.El != null && p.X >= -4 && p.Y >= -4 && p.X <= trash.El.ActualWidth + 4 && p.Y <= trash.El.ActualHeight + 4 && Carry.Files(e) != null && (e.AllowedEffects & DragDropEffects.Move) != 0; };
+            DragEventHandler on = delegate(object s, DragEventArgs e) { e.Handled = true; bool b = bin(e); e.Effects = b ? DragDropEffects.Move : DragDropEffects.None; Carry.Light(b ? trash.El : null); }; W.AllowDrop = true; W.DragEnter += on; W.DragOver += on; W.DragLeave += delegate { Carry.Light(null); };
+            W.Drop += delegate(object s, DragEventArgs e) { e.Handled = true; Carry.Light(null); if (bin(e)) FileOps.Trash(Carry.Files(e)); e.Effects = DragDropEffects.None; };
             N.NoActivate(W); Configure(); Restyle();
         }
 
@@ -85,6 +89,7 @@ namespace AshikuOS
             foreach (string id in ids) { var a = Apps.ById(id); if (a != null && !Items.Any(z => z.App == a)) Items.Add(new DockItem { App = a, Pinned = true }); }
             Items.Add(new DockItem { Sep = true, Fixed = true }); Items.Add(trash); foreach (var i in Items) Build(i); Fit(); Start();
         }
+        public FrameworkElement TrashEl { get { return trash.El; } }
         void Save() { Conf.SaveDock(Items.Where(i => i.Pinned).Select(i => i.App.Id)); }
         void Fit()
         {

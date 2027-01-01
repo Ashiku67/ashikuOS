@@ -96,7 +96,7 @@ namespace AshikuOS
             FileOps.Move(new[] { p("a.txt"), p("b.txt") }, p("sub")); wait(); ok("move two", There(p("sub\\a.txt")) && !There(p("a.txt"))); Undo(); wait(); ok("undo move", good("a.txt") && good("b.txt") && !There(p("sub\\a.txt"))); Redo(); wait(); ok("redo move", There(p("sub\\b.txt"))); Undo(); wait();
             FileOps.Rename(p("a.txt"), "z.txt"); wait(); ok("rename", There(p("z.txt"))); Undo(); wait(); ok("undo rename", good("a.txt") && !There(p("z.txt")));
             string nf = FileOps.NewFolder(dir); wait(); Undo(); wait(); ok("undo new folder", nf != null && !There(nf));
-            FinderWin.Check(dir, pump, wait, ok); if (desk != null) desk.Check(deskDir, pump, wait, ok);
+            Carry.Look(p("sub"), dir + "-carry.png", pump); FinderWin.Check(dir, pump, wait, ok); if (desk != null) desk.Check(deskDir, pump, wait, ok);
             Sweep(dir); if (deskDir != null) Sweep(deskDir); Directory.Delete(dir, true); back.Clear(); forth.Clear(); return o;
         }
     }
