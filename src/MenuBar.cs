@@ -38,6 +38,7 @@ namespace AshikuOS
             titles["Go"].Visibility = cur == Apps.Finder ? Visibility.Visible : Visibility.Collapsed;
             bat = UI.T("", 10, Ink); if (System.Windows.Forms.SystemInformation.PowerStatus.BatteryChargeStatus != System.Windows.Forms.BatteryChargeStatus.NoSystemBattery) AddPop(right, "battery", bat, delegate { Go("ms-settings:batterysaver"); return null; });
             if (Lightshot.Here) AddPop(right, "shot", new Path { Width = 15, Height = 15, Stroke = Ink, StrokeThickness = 1.3, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round, VerticalAlignment = VerticalAlignment.Center, Data = Geometry.Parse("M1.2,14 L8.8,6 M3.4,11.6 C2,7.4 5.6,2 13.8,1 C14.2,6.4 11.6,11.4 5.6,11.8 L3.4,11.6 M6.6,8.4 L10.6,8 M8,6.8 L8.3,4.2") }, delegate { Lightshot.Shoot(); return null; });
+            lang = UI.T("", 10, Ink, FontWeights.SemiBold); tongue = ""; if (System.Windows.Forms.InputLanguage.InstalledInputLanguages.Count > 1) AddPop(right, "lang", lang, delegate { N.Keys(0x5B, 0x20); return null; }); Tongue();
             net = new Path { Width = 18, Height = 13, Fill = Ink, VerticalAlignment = VerticalAlignment.Center, Data = Fan }; AddPop(right, "net", net, delegate { Go("ms-settings:network-status"); return null; });
             AddPop(right, "search", new Path { Width = 15, Height = 15, Stroke = Ink, StrokeThickness = 1.7, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, VerticalAlignment = VerticalAlignment.Center, Data = Geometry.Parse("M11,6.2 A4.8,4.8 0 1 1 1.4,6.2 A4.8,4.8 0 1 1 11,6.2 M9.8,9.8 L13.8,13.8") }, delegate { App.Spotlight(); return null; });
             var cc = new Canvas { Width = 17, Height = 14, VerticalAlignment = VerticalAlignment.Center };
@@ -62,7 +63,7 @@ namespace AshikuOS
             };
             shows[key] = show;
             b.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs m) { m.Handled = true; if (open == key) Pop.CloseAll(); else show(); };
-            b.MouseEnter += delegate { if (open != null && open != key && key != "search" && key != "shot" && key != "net" && key != "battery" && key != "quiet") show(); };
+            b.MouseEnter += delegate { if (open != null && open != key && key != "search" && key != "shot" && key != "net" && key != "lang" && key != "battery" && key != "quiet") show(); };
         }
         readonly Dictionary<string, Action> shows = new Dictionary<string, Action>();
         public void Demo(string key) { shows[key](); }
@@ -78,7 +79,10 @@ namespace AshikuOS
         public void Net(bool up, bool wifi) { net.Data = wifi || !up ? Fan : Wire; net.Opacity = up ? 1 : .35; }
         // Every screen looks the same; only the coloured buttons show which one you are working on.
         public void Focus(bool on) { }
-        public void SetApp(AppInfo a, IntPtr h) { cur = a; curWin = h; if (appName.Text != a.Name) { appName.Text = a.Name; titles["Go"].Visibility = a == Apps.Finder ? Visibility.Visible : Visibility.Collapsed; } }
+        // The language the keyboard writes in, for who has more than one. A click goes to the next.
+        TextBlock lang; string tongue = ""; [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr GetKeyboardLayout(uint thread);
+        void Tongue() { try { uint pid; var k = GetKeyboardLayout(N.GetWindowThreadProcessId(N.GetForegroundWindow(), out pid)); int id = (int)((long)k & 0xFFFF); string s = id == 0 ? tongue : new CultureInfo(id).TwoLetterISOLanguageName.ToUpperInvariant(); if (s != tongue) lang.Text = tongue = s; } catch (Exception) { } }
+        public void SetApp(AppInfo a, IntPtr h) { Tongue(); cur = a; curWin = h; if (appName.Text != a.Name) { appName.Text = a.Name; titles["Go"].Visibility = a == Apps.Finder ? Visibility.Visible : Visibility.Collapsed; } }
 
         public static void Go(string uri) { if (!SettingsWin.Take(uri)) Raw(uri); }
         public static void Raw(string uri) { try { Process.Start(new ProcessStartInfo(uri) { UseShellExecute = true }); } catch (Exception e) { Conf.Log(e); } }

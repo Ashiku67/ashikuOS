@@ -125,13 +125,13 @@ namespace AshikuOS
         {
             var f = s[0]; var ps = s.Where(x => x.Path != null).Select(x => x.Path).ToList(); var m = new List<MItem> { new MItem("Open", "", delegate { foreach (var x in s) x.Open(); }) };
             if (f.App != null) { bool on = App.Dock.IsPinned(f.App); m.Add(new MItem("Keep in Dock", "", delegate { if (on) App.Dock.Unpin(f.App); else App.Dock.Pin(f.App); }) { Check = on }); return m; }
-            if (!f.Dir && s.Count == 1) m.Add(new MItem("Open With…", "", delegate { try { Process.Start("rundll32.exe", "shell32.dll,OpenAs_RunDLL " + f.Path); } catch { } }));
+            if (!f.Dir && s.Count == 1) m.Add(new MItem("Open With…", "", delegate { OpenWith(f.Path); }));
             m.Add(new MItem("Quick Look", "Space", delegate { QuickLook.Show(f); })); m.Add(MItem.S); m.Add(new MItem(s.Count > 1 ? "Move " + s.Count + " Items to Trash" : "Move to Trash", "Del", delegate { Trash(ps); })); m.Add(MItem.S);
-            if (s.Count == 1) { m.Add(new MItem("Get Info", "", delegate { Props(f.Path); })); m.Add(new MItem("Rename", "F2", delegate { rename(f); })); }
-            if (s.Count == 1 && f.Dir) { bool own = Pins.Own.Contains(f.Path, StringComparer.OrdinalIgnoreCase); m.Add(new MItem("Show in Sidebar", "", delegate { Pins.Keep(f.Path, !own); }) { Check = own }); } m.Add(new MItem("Copy", "Ctrl+C", delegate { Clip(ps, false); })); m.Add(new MItem("Copy Path", "Ctrl+Shift+C", delegate { CopyPath(ps); })); m.Add(new MItem("Cut", "Ctrl+X", delegate { Clip(ps, true); })); m.Add(MItem.S); m.Add(new MItem("Show in File Explorer", "", delegate { Adopt.Explorer("/select,\"" + f.Path + "\""); })); return m;
+            m.Add(new MItem("Get Info", "Ctrl+I", delegate { Info.Show(s); })); if (s.Count == 1) { m.Add(new MItem("Rename", "F2", delegate { rename(f); })); }
+            if (s.Count == 1 && f.Dir) { bool own = Pins.Own.Contains(f.Path, StringComparer.OrdinalIgnoreCase); m.Add(new MItem("Show in Sidebar", "", delegate { Pins.Keep(f.Path, !own); }) { Check = own }); } m.Add(new MItem("Copy", "Ctrl+C", delegate { Clip(ps, false); })); m.Add(new MItem("Copy Path", "Ctrl+Shift+C", delegate { CopyPath(ps); })); m.Add(new MItem("Cut", "Ctrl+X", delegate { Clip(ps, true); })); m.Add(new MItem("Duplicate", "Ctrl+D", delegate { Tools.Duplicate(ps); })); m.Add(new MItem(ps.Count > 1 ? "Compress " + ps.Count + " Items" : "Compress", "", delegate { Tools.Compress(ps); })); if (s.Count == 1 && !f.Dir && f.Name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)) m.Add(new MItem("Extract Here", "", delegate { Tools.Extract(f.Path); })); m.Add(MItem.S); m.Add(new MItem("Show in File Explorer", "", delegate { Adopt.Explorer("/select,\"" + f.Path + "\""); })); return m;
         }
-        [DllImport("shell32.dll", CharSet = CharSet.Unicode)] static extern bool SHObjectProperties(IntPtr h, uint t, string n, string p);
-        public static void Props(string p) { SHObjectProperties(IntPtr.Zero, 2, p, null); }
+
+        public static void OpenWith(string p) { try { Process.Start("rundll32.exe", "shell32.dll,OpenAs_RunDLL " + p); } catch (Exception e) { Conf.Log(e); } }
     }
 
     // One icon with its name underneath, used on the desktop and in Finder.

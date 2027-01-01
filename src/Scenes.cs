@@ -132,13 +132,13 @@ namespace AshikuOS
         // One moving wallpaper on one screen.
         public class Live
         {
-            public readonly Canvas View = new Canvas { IsHitTestVisible = false }; readonly List<KeyValuePair<double, TranslateTransform>> deep = new List<KeyValuePair<double, TranslateTransform>>(); readonly ParallelTimeline all = new ParallelTimeline(); readonly List<Action<AnimationClock>> to = new List<Action<AnimationClock>>(); ClockGroup clock; DispatcherTimer eye; double mx, my; bool on; readonly Rect at;
+            public readonly Canvas View = new Canvas { IsHitTestVisible = false }; readonly List<KeyValuePair<double, TranslateTransform>> deep = new List<KeyValuePair<double, TranslateTransform>>(); readonly List<Part_> to = new List<Part_>(); readonly int pace; double speed = 1, now; double mx, my; bool on; readonly Rect at;
             // The drawn parts, shared by every screen of the same size.
             static readonly Dictionary<string, BitmapSource> parts = new Dictionary<string, BitmapSource>(); static string holds = "";
             public static void Forget() { parts.Clear(); holds = ""; } public static int Megabytes { get { return (int)(parts.Values.Sum(b => b.PixelWidth * (long)b.PixelHeight * 4) >> 20); } }
             public Live(string name, Rect screen)
             {
-                if (holds != name) { Forget(); holds = name; } int no = 0;
+                if (holds != name) { Forget(); holds = name; } int no = 0; pace = name == "Rain" ? 30 : name == "Solar System" || name == "Mist" ? 15 : 24; /* as few pictures a second as still look smooth */
                 at = screen; double k = Math.Max(screen.Width / W, screen.Height / H), ox = (screen.Width - W * k) / 2, oy = (screen.Height - H * k) / 2, px = App.S; View.Width = screen.Width; View.Height = screen.Height; View.ClipToBounds = true;
                 foreach (var z in map[name]())
                 {
@@ -146,45 +146,58 @@ namespace AshikuOS
                     double q = t.Move == "pour" ? px * .5 : px; /* rain is soft anyway, so it is kept at half size */ int w = (int)Math.Ceiling(b.Width * k * q), h = (int)Math.Ceiling(b.Height * k * q); var im = new Image { Width = w / q, Height = h / q, Stretch = Stretch.Fill, Source = Part(no++ + "/" + w + "x" + h, d => { d.PushTransform(new ScaleTransform(k * q, k * q)); d.PushTransform(new TranslateTransform(-b.X, -b.Y)); t.Draw(d); d.Pop(); d.Pop(); }, w, h) }; Canvas.SetLeft(im, ox + (t.X + b.X) * k); Canvas.SetTop(im, oy + (t.Y + b.Y) * k);
                     var g = new TransformGroup(); if (t.Move == "sway" || t.Move == "spin") g.Children.Add(new RotateTransform(0, -b.X * k, -b.Y * k)); if (t.Move == "ping") g.Children.Add(new ScaleTransform(1, 1, -b.X * k, -b.Y * k)); if (t.Move == "orbit" || t.Move == "wake") { g.Children.Add(new RotateTransform(0, -b.X * k, -b.Y * k)); g.Children.Add(new ScaleTransform(1, t.Move == "wake" ? Lean : 1, -b.X * k, -b.Y * k)); } var mv = new TranslateTransform(); g.Children.Add(mv); if (t.Depth > 0) { var p = new TranslateTransform(); g.Children.Add(p); deep.Add(new KeyValuePair<double, TranslateTransform>(t.Depth * k, p)); } im.RenderTransform = g; View.Children.Add(im); if (t.Move == "type") { var ct = new TranslateTransform(); im.Clip = new RectangleGeometry(new Rect(-w / q, 0, 2 * w / q, h / q), 0, 0, ct); Type(t, ct, -b.X * k, w / q, k); } else if (t.Move != null) Motion(t, im, g, mv, k);
                 }
+                Step();
             }
             static BitmapSource Part(string key, Action<DrawingContext> f, int w, int h) { BitmapSource b; if (!parts.TryGetValue(key, out b)) parts[key] = b = Render(f, w, h); return b; }
-            static AnimationTimeline Wave(double a, double b, double secs, double delay, int fps) { var x = new DoubleAnimation(a, b, TimeSpan.FromSeconds(secs / 2)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever, EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut }, BeginTime = TimeSpan.FromSeconds(-delay) }; return x; }
-            static AnimationTimeline Run(double a, double b, double secs, double delay, int fps) { var x = new DoubleAnimation(a, b, TimeSpan.FromSeconds(secs)) { RepeatBehavior = RepeatBehavior.Forever, BeginTime = TimeSpan.FromSeconds(-delay) }; return x; }
-            static AnimationTimeline Show(double secs, double delay, params double[] kv) { var x = new DoubleAnimationUsingKeyFrames { Duration = TimeSpan.FromSeconds(secs), RepeatBehavior = RepeatBehavior.Forever, BeginTime = TimeSpan.FromSeconds(-delay) }; for (int i = 0; i < kv.Length; i += 2) x.KeyFrames.Add(new LinearDoubleKeyFrame(kv[i + 1], KeyTime.FromPercent(kv[i]))); return x; }
-            void Add(IAnimatable o, DependencyProperty p, AnimationTimeline a) { all.Children.Add(a); to.Add(c => o.ApplyAnimationClock(p, c)); }
-            static DoubleAnimationUsingKeyFrames Round(double secs, double delay) { return new DoubleAnimationUsingKeyFrames { Duration = TimeSpan.FromSeconds(secs), RepeatBehavior = RepeatBehavior.Forever, BeginTime = TimeSpan.FromSeconds(-delay) }; }
+            // Everything that moves is worked out from the time, for all screens in one go. WPF's own animations cost several times as much.
+            class Part_ { public DependencyObject O; public DependencyProperty P; public Func<double, double> At; public double Was = double.NaN, Least; }
+            static double Turn(double t, double secs, double delay) { double x = (t + delay) / secs; return x - Math.Floor(x); }
+            static Func<double, double> Wave(double a, double b, double secs, double delay) { return t => a + (b - a) * (1 - Math.Cos(2 * Math.PI * (t + delay) / secs)) / 2; }
+            static Func<double, double> Run(double a, double b, double secs, double delay) { return t => a + (b - a) * Turn(t, secs, delay); }
+            static Func<double, double> Show(double secs, double delay, params double[] kv) { var x = new Track { Secs = secs, Delay = delay }; for (int i = 0; i < kv.Length; i += 2) x.Add(kv[i], kv[i + 1], 1); return x.At; }
+            // Places to be at certain moments of a round. Kind: 0 jumps there, 1 goes there evenly, 2 starts and stops softly.
+            class Track
+            {
+                public double Secs, Delay; readonly List<double> t = new List<double>(), v = new List<double>(); readonly List<int> kind = new List<int>(); static readonly KeySpline soft = new KeySpline(.45, 0, .15, 1);
+                public void Add(double at, double value, int k) { t.Add(at); v.Add(value); kind.Add(k); }
+                public double At(double time) { double x = Turn(time, Secs, Delay); int i = 0; while (i < t.Count && t[i] <= x) i++; if (i == 0) return kind[0] == 0 ? v[v.Count - 1] : v[0]; if (i == t.Count || kind[i] == 0) return v[i - 1]; double q = (x - t[i - 1]) / Math.Max(1e-9, t[i] - t[i - 1]); return v[i - 1] + (v[i] - v[i - 1]) * (kind[i] == 2 ? soft.GetSplineProgress(q) : q); }
+            }
+            void Add(DependencyObject o, DependencyProperty p, Func<double, double> f) { to.Add(new Part_ { O = o, P = p, At = f, Least = p == UIElement.OpacityProperty ? .012 : p == RotateTransform.AngleProperty ? .008 : p == ScaleTransform.ScaleXProperty || p == ScaleTransform.ScaleYProperty ? .002 : .06 }); }
+            void Step() { foreach (var z in to) { double v = z.At(now); if (Math.Abs(v - z.Was) < z.Least) continue; z.Was = v; z.O.SetValue(z.P, v); } }
+            static readonly List<Live> going = new List<Live>(); static DispatcherTimer beat; static readonly System.Diagnostics.Stopwatch watch = new System.Diagnostics.Stopwatch();
+            static void Beat() { double dt = Math.Min(.2, watch.Elapsed.TotalSeconds); watch.Restart(); foreach (var l in going) { l.now += dt * l.speed; l.Step(); if (l.deep.Count > 0) l.Look(); } }
             void Type(Thing t, TranslateTransform c, double left, double wide, double k)
             {
-                var x = Round(t.Secs, t.Delay); int a = (int)t.Part[2], n = (int)t.Part[3]; x.KeyFrames.Add(new DiscreteDoubleKeyFrame(-wide, KeyTime.FromPercent(0))); for (int i = a; i <= n; i++) x.KeyFrames.Add(new DiscreteDoubleKeyFrame(left + i * t.Amp * k + 2 - wide, KeyTime.FromPercent(t.Part[0] + (t.Part[1] - t.Part[0]) * (i - a) / Math.Max(1, n - a)))); x.KeyFrames.Add(new DiscreteDoubleKeyFrame(-wide, KeyTime.FromPercent(.98))); Add(c, TranslateTransform.XProperty, x);
+                var x = new Track { Secs = t.Secs, Delay = t.Delay }; int a = (int)t.Part[2], n = (int)t.Part[3]; x.Add(0, -wide, 0); for (int i = a; i <= n; i++) x.Add(t.Part[0] + (t.Part[1] - t.Part[0]) * (i - a) / Math.Max(1, n - a), left + i * t.Amp * k + 2 - wide, 0); x.Add(.98, -wide, 0); Add(c, TranslateTransform.XProperty, x.At);
             }
             void Follow(Thing t, Image im, TranslateTransform mv, double k)
             {
-                var x = Round(t.Secs, t.Delay); var y = Round(t.Secs, t.Delay); foreach (var z in t.Keys) { var at = KeyTime.FromPercent(z[0]); Func<double, DoubleKeyFrame> f = v => t.Move == "caret" ? new DiscreteDoubleKeyFrame(v * k, at) : t.Move == "ease" ? (DoubleKeyFrame)new SplineDoubleKeyFrame(v * k, at, new KeySpline(.45, 0, .15, 1)) : new LinearDoubleKeyFrame(v * k, at); x.KeyFrames.Add(f(z[1])); y.KeyFrames.Add(f(z[2])); }
-                Add(mv, TranslateTransform.XProperty, x); Add(mv, TranslateTransform.YProperty, y); double end = t.Keys[t.Keys.Length - 1][0]; if (t.Move == "path") Add(im, UIElement.OpacityProperty, Show(t.Secs, t.Delay, 0, 0, end * .1, 1, end * .88, 1, end, 0, 1, 0));
-                if (t.Move == "caret") { var o = Round(1.1, 0); o.KeyFrames.Add(new DiscreteDoubleKeyFrame(1, KeyTime.FromPercent(0))); o.KeyFrames.Add(new DiscreteDoubleKeyFrame(0, KeyTime.FromPercent(.6))); Add(im, UIElement.OpacityProperty, o); }
+                var x = new Track { Secs = t.Secs, Delay = t.Delay }; var y = new Track { Secs = t.Secs, Delay = t.Delay }; int kind = t.Move == "caret" ? 0 : t.Move == "ease" ? 2 : 1; foreach (var z in t.Keys) { x.Add(z[0], z[1] * k, kind); y.Add(z[0], z[2] * k, kind); }
+                Add(mv, TranslateTransform.XProperty, x.At); Add(mv, TranslateTransform.YProperty, y.At); double end = t.Keys[t.Keys.Length - 1][0]; if (t.Move == "path") Add(im, UIElement.OpacityProperty, Show(t.Secs, t.Delay, 0, 0, end * .1, 1, end * .88, 1, end, 0, 1, 0));
+                if (t.Move == "caret") Add(im, UIElement.OpacityProperty, q => Turn(q, 1.1, 0) < .6 ? 1 : 0);
             }
             void Motion(Thing t, Image im, TransformGroup g, TranslateTransform mv, double k)
             {
-                Action<IAnimatable, DependencyProperty, AnimationTimeline> add = (o, p, a) => { all.Children.Add(a); to.Add(c => o.ApplyAnimationClock(p, c)); }; var X = TranslateTransform.XProperty; var Y = TranslateTransform.YProperty; var O = UIElement.OpacityProperty; double m = t.Amp * k; if (t.Keys != null) { Follow(t, im, mv, k); return; } if (t.Move == "spin") { add(g.Children[0], RotateTransform.AngleProperty, Run(0, t.Amp < 0 ? -360 : 360, t.Secs, t.Delay, 30)); return; }
-                if (t.Move == "ping") { add(g.Children[0], ScaleTransform.ScaleXProperty, Run(.45, 1.25, t.Secs, t.Delay, 30)); add(g.Children[0], ScaleTransform.ScaleYProperty, Run(.45, 1.25, t.Secs, t.Delay, 30)); add(im, O, Show(t.Secs, t.Delay, 0, 0, .25, 1, 1, 0)); return; }
-                if (t.Move == "wake") { add(g.Children[0], RotateTransform.AngleProperty, Run(0, 360, t.Secs, t.Delay, 30)); return; }
+                Action<DependencyObject, DependencyProperty, Func<double, double>> add = Add; var X = TranslateTransform.XProperty; var Y = TranslateTransform.YProperty; var O = UIElement.OpacityProperty; double m = t.Amp * k; if (t.Keys != null) { Follow(t, im, mv, k); return; } if (t.Move == "spin") { add(g.Children[0], RotateTransform.AngleProperty, Run(0, t.Amp < 0 ? -360 : 360, t.Secs, t.Delay)); return; }
+                if (t.Move == "ping") { add(g.Children[0], ScaleTransform.ScaleXProperty, Run(.45, 1.25, t.Secs, t.Delay)); add(g.Children[0], ScaleTransform.ScaleYProperty, Run(.45, 1.25, t.Secs, t.Delay)); add(im, O, Show(t.Secs, t.Delay, 0, 0, .25, 1, 1, 0)); return; }
+                if (t.Move == "wake") { add(g.Children[0], RotateTransform.AngleProperty, Run(0, 360, t.Secs, t.Delay)); return; }
                 // Around the sun on a tilted circle: two waves a quarter lap apart; nearer means a little larger.
-                if (t.Move == "orbit") { double q = t.Part[2], later = t.Delay + t.Secs * .75; add(mv, X, Wave(t.Part[0] * k, -t.Part[0] * k, t.Secs, t.Delay, 30)); add(mv, Y, Wave(t.Part[1] * k, -t.Part[1] * k, t.Secs, later, 30)); add(g.Children[1], ScaleTransform.ScaleXProperty, Wave(1 + q, 1 - q, t.Secs, later, 30)); add(g.Children[1], ScaleTransform.ScaleYProperty, Wave(1 + q, 1 - q, t.Secs, later, 30)); if (t.Part[3] == 1) add(g.Children[0], RotateTransform.AngleProperty, Run(0, 360, t.Secs, t.Delay, 30)); return; }
-                if (t.Move == "bob") add(mv, Y, Wave(-m, m, t.Secs, t.Delay, 30)); else if (t.Move == "drift") add(mv, X, Wave(-m, m, t.Secs, t.Delay, 24)); else if (t.Move == "sway") add(g.Children[0], RotateTransform.AngleProperty, Wave(-t.Amp, t.Amp, t.Secs, t.Delay, 30)); else if (t.Move == "twinkle") add(im, O, Wave(1, .15, t.Secs, t.Delay, 12));
-                else if (t.Move == "rise") { add(mv, Y, Run(0, -m, t.Secs, t.Delay, 30)); add(mv, X, Wave(-6, 6, t.Secs / 2, t.Delay, 30)); add(im, O, Show(t.Secs, t.Delay, 0, 0, .18, 1, .6, .9, 1, 0)); } else if (t.Move == "pour") add(mv, Y, Run(0, m, t.Secs, t.Delay, 40));
-                else if (t.Move == "fall") { double y0 = -(t.Y + 60) * k, y1 = (H - t.Y + 60) * k; add(mv, Y, Run(y0, y1, t.Secs, t.Delay, 30)); add(mv, X, Wave(-m, m, t.Secs * .45, t.Delay, 30)); } else if (t.Move == "shoot") { im.Opacity = 0; add(mv, X, Show(t.Secs, t.Delay, 0, 0, .9, 0, 1, -m)); add(mv, Y, Show(t.Secs, t.Delay, 0, 0, .9, 0, 1, m * .445)); add(im, O, Show(t.Secs, t.Delay, 0, 0, .9, 0, .93, 1, 1, 0)); }
+                if (t.Move == "orbit") { double q = t.Part[2], later = t.Delay + t.Secs * .75; add(mv, X, Wave(t.Part[0] * k, -t.Part[0] * k, t.Secs, t.Delay)); add(mv, Y, Wave(t.Part[1] * k, -t.Part[1] * k, t.Secs, later)); add(g.Children[1], ScaleTransform.ScaleXProperty, Wave(1 + q, 1 - q, t.Secs, later)); add(g.Children[1], ScaleTransform.ScaleYProperty, Wave(1 + q, 1 - q, t.Secs, later)); if (t.Part[3] == 1) add(g.Children[0], RotateTransform.AngleProperty, Run(0, 360, t.Secs, t.Delay)); return; }
+                if (t.Move == "bob") add(mv, Y, Wave(-m, m, t.Secs, t.Delay)); else if (t.Move == "drift") add(mv, X, Wave(-m, m, t.Secs, t.Delay)); else if (t.Move == "sway") add(g.Children[0], RotateTransform.AngleProperty, Wave(-t.Amp, t.Amp, t.Secs, t.Delay)); else if (t.Move == "twinkle") add(im, O, Wave(1, .15, t.Secs, t.Delay));
+                else if (t.Move == "rise") { add(mv, Y, Run(0, -m, t.Secs, t.Delay)); add(mv, X, Wave(-6, 6, t.Secs / 2, t.Delay)); add(im, O, Show(t.Secs, t.Delay, 0, 0, .18, 1, .6, .9, 1, 0)); } else if (t.Move == "pour") add(mv, Y, Run(0, m, t.Secs, t.Delay));
+                else if (t.Move == "fall") { double y0 = -(t.Y + 60) * k, y1 = (H - t.Y + 60) * k; add(mv, Y, Run(y0, y1, t.Secs, t.Delay)); add(mv, X, Wave(-m, m, t.Secs * .45, t.Delay)); } else if (t.Move == "shoot") { im.Opacity = 0; add(mv, X, Show(t.Secs, t.Delay, 0, 0, .9, 0, 1, -m)); add(mv, Y, Show(t.Secs, t.Delay, 0, 0, .9, 0, 1, m * .445)); add(im, O, Show(t.Secs, t.Delay, 0, 0, .9, 0, .93, 1, 1, 0)); }
             }
             // Stands still while windows cover it, so it costs nothing then.
             public void Go(bool move)
             {
-                if (move == on) return; on = move; if (to.Count > 0) { if (clock == null) { /* one clock for everything, so all parts move in the same frame */ Timeline.SetDesiredFrameRate(all, 30); clock = all.CreateClock(); for (int i = 0; i < to.Count; i++) to[i]((AnimationClock)clock.Children[i]); } else if (move) clock.Controller.Resume(); if (!move) clock.Controller.Pause(); } if (!move) { if (eye != null) eye.Stop(); return; } if (deep.Count == 0) return; if (eye == null) { eye = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(33) }; eye.Tick += delegate { Look(); }; } eye.Start();
+                if (move == on) return; on = move; if (!move) { going.Remove(this); if (going.Count == 0 && beat != null) beat.Stop(); return; } if (to.Count + deep.Count == 0) return; going.Add(this); if (beat == null) { beat = new DispatcherTimer(DispatcherPriority.Render); beat.Tick += delegate { Beat(); }; } beat.Interval = TimeSpan.FromMilliseconds(1000.0 / going.Max(l => l.pace) - 4); if (!beat.IsEnabled) { watch.Restart(); beat.Start(); }
             }
-            public void Rush(double x) { if (clock != null) clock.Controller.SpeedRatio = x; }
+            public void Rush(double x) { speed = x; }
             void Look()
             {
                 POINT c; N.GetCursorPos(out c); double x = Math.Max(-1, Math.Min(1, (c.X / App.S - at.X) / at.Width * 2 - 1)), y = Math.Max(-1, Math.Min(1, (c.Y / App.S - at.Y) / at.Height * 2 - 1)); double dx = x - mx, dy = y - my; if (Math.Abs(dx) + Math.Abs(dy) < .004) return; mx += dx * .12; my += dy * .12; foreach (var p in deep) { p.Value.X = -mx * p.Key; p.Value.Y = -my * p.Key * .5; }
             }
-            public void End() { Go(false); foreach (var f in to) f(null); if (clock != null) clock.Controller.Remove(); View.Children.Clear(); }
+            public void End() { Go(false); to.Clear(); View.Children.Clear(); }
         }
     }
 }

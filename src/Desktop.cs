@@ -61,7 +61,7 @@ namespace AshikuOS
     // A window that lives under everything else and shows the wallpaper, the files on the desktop and the widgets.
     class Desk
     {
-        public readonly Window W; readonly System.Windows.Forms.Screen scr; readonly Canvas cv = new Canvas(); readonly Canvas files = new Canvas(), wid = new Canvas(); readonly List<Tile> tiles = new List<Tile>(); readonly List<FileSystemWatcher> fw = new List<FileSystemWatcher>(); readonly DispatcherTimer soon, beat; readonly double w, h; Action tick; readonly Image wall; bool bare; int beats;
+        public readonly Window W; readonly System.Windows.Forms.Screen scr; readonly Canvas cv = new Canvas(); readonly Canvas files = new Canvas { CacheMode = new BitmapCache(App.S) /* so a moving wallpaper does not draw every icon again */ }, wid = new Canvas(); readonly List<Tile> tiles = new List<Tile>(); readonly List<FileSystemWatcher> fw = new List<FileSystemWatcher>(); readonly DispatcherTimer soon, beat; readonly double w, h; Action tick; readonly Image wall; bool bare; int beats;
         static readonly string Mine = App.DemoDesk ?? Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), All = App.DemoDesk == null ? Environment.GetFolderPath(Environment.SpecialFolder.CommonDesktopDirectory) : App.DemoDesk + "\\none";
         [StructLayout(LayoutKind.Sequential)] struct WPOS { public IntPtr h, after; public int x, y, cx, cy; public uint f; }
 
@@ -84,10 +84,16 @@ namespace AshikuOS
         {
             string mine = Displays.Wall(scr), n = Moves && Scenes.Has(mine) ? mine : ""; if (n != scene) { scene = n; if (live != null) { live.End(); cv.Children.Remove(live.View); live = null; } if (n == "") Scenes.Live.Forget(); if (n != "") { live = new Scenes.Live(n, new Rect(scr.Bounds.Left / App.S, scr.Bounds.Top / App.S, w, h)); cv.Children.Insert(1, live.View); live.Go(true); } } wall.Source = live == null ? UI.On(scr).Full : null;
         }
-        // Pauses a moving wallpaper while one window hides nearly all of it.
+        // How much of a screen windows hide together, looked up at 192 places.
+        public static double Hidden(Rect a, List<RECT> rs) { int n = 0; for (int i = 0; i < 16; i++) for (int k = 0; k < 12; k++) { double x = a.X + (i + .5) * a.Width / 16, y = a.Y + (k + .5) * a.Height / 12; foreach (var r in rs) if (x >= r.L && x < r.R && y >= r.T && y < r.B) { n++; break; } } return n / 192.0; }
+        [StructLayout(LayoutKind.Sequential)] struct LII { public uint n, t; } [DllImport("user32.dll")] static extern bool GetLastInputInfo(ref LII i);
+        // Nobody has touched the computer for five minutes, so nobody is watching.
+        static bool Away { get { var i = new LII { n = 8 }; return GetLastInputInfo(ref i) && unchecked((uint)Environment.TickCount - i.t) > 300000; } }
+        // Pauses a moving wallpaper while windows hide most of it.
         public void Watch(List<Win> open)
         {
-            if (live == null) return; var a = scr.Bounds; bool hid = false; foreach (var z in open) { RECT r; if (N.IsIconic(z.H) || !N.GetWindowRect(z.H, out r)) continue; double x = Math.Min(r.R, a.Right) - Math.Max(r.L, a.Left), y = Math.Min(r.B, a.Bottom) - Math.Max(r.T, a.Top); if (x > 0 && y > 0 && x * y > a.Width * (double)a.Height * .85) { hid = true; break; } } live.Go(!hid && !App.Settling);
+            if (live == null) return; var a = scr.Bounds; var rs = new List<RECT>(); foreach (var z in open) { RECT r; if (!N.IsIconic(z.H) && N.GetWindowRect(z.H, out r) && r.R > a.Left && r.L < a.Right && r.B > a.Top && r.T < a.Bottom) rs.Add(r); }
+            bool hid = Away || rs.Count > 0 && Hidden(new Rect(a.Left, a.Top, a.Width, a.Height), rs) > .8; live.Go(!hid && !App.Settling);
         }
         bool ending; public void Close() { ending = true; if (live != null) live.End(); soon.Stop(); beat.Stop(); foreach (var f in fw) f.Dispose(); W.Close(); }
         public bool Main { get { return scr.Primary; } } public bool On(System.Windows.Forms.Screen s) { return s.DeviceName == scr.DeviceName; }
@@ -111,7 +117,7 @@ namespace AshikuOS
         public IntPtr Handle { get { return new WindowInteropHelper(W).Handle; } }
         // A click on the desktop makes it the place where keys go, as in Windows and on a Mac.
         void Front() { if (App.Test) return; if (N.GetForegroundWindow() != Handle) { N.SetForegroundWindow(Handle); W.Activate(); App.Soon(); } if (!(Keyboard.FocusedElement is TextBox)) Keyboard.Focus(W); }
-        void NewFolder() { string n = FileOps.NewFolder(Mine); if (n == null) return; Files(); var t = tiles.FirstOrDefault(z => z.F.Path == n); if (t != null) { Pick(t, false, false); Front(); t.Rename(); } }
+        void NewFolder() { Fresh(FileOps.NewFolder(Mine)); } void Fresh(string n) { if (n == null) return; Files(); var t = tiles.FirstOrDefault(z => z.F.Path == n); if (t != null) { Pick(t, false, false); Front(); t.Rename(); } }
         public void SelectAll() { Front(); foreach (var t in tiles) sel.Add(t.F.Path); Paint(); }
         public void Copy() { var l = Picked; if (l.Count > 0) FileOps.Clip(l.Select(f => f.Path), false); } public void Paste() { FileOps.Paste(Mine); }
         public void Reread() { soon.Stop(); soon.Start(); }
@@ -119,7 +125,7 @@ namespace AshikuOS
         public bool Press(Key k, bool c, bool sh, bool typing)
         {
             if (typing) return false; var fs = Picked; var ps = fs.Select(f => f.Path).ToList(); bool by = k == Key.Down || k == Key.Up || k == Key.Left || k == Key.Right;
-            if (k == Key.Delete || c && k == Key.Back) { if (ps.Count > 0) FileOps.Trash(ps); } else if (c && (k == Key.Y || sh && k == Key.Z)) Steps.Redo(); else if (c && k == Key.Z) Steps.Undo(); else if (c && k == Key.A) SelectAll(); else if (c && sh && k == Key.N) NewFolder(); else if (c && sh && k == Key.C) { if (ps.Count > 0) FileOps.CopyPath(ps); }
+            if (k == Key.Delete && sh) Tools.Erase(ps); else if (c && k == Key.D) Tools.Duplicate(ps); else if (k == Key.Enter && (Keyboard.Modifiers & ModifierKeys.Alt) != 0 || c && k == Key.I) { if (fs.Count > 0) Info.Show(fs); } else if (k == Key.Delete || c && k == Key.Back) { if (ps.Count > 0) FileOps.Trash(ps); } else if (c && (k == Key.Y || sh && k == Key.Z)) Steps.Redo(); else if (c && k == Key.Z) Steps.Undo(); else if (c && k == Key.A) SelectAll(); else if (c && sh && k == Key.N) NewFolder(); else if (c && sh && k == Key.C) { if (ps.Count > 0) FileOps.CopyPath(ps); }
             else if (c && k == Key.C) Copy(); else if (c && k == Key.X) { if (ps.Count > 0) FileOps.Clip(ps, true); } else if (c && k == Key.V) Paste(); else if (k == Key.Escape) None(); else if (k == Key.F5) Files(); else if (k == Key.Enter && !c) { foreach (var f in fs) f.Open(); } else if (k == Key.Space && fs.Count > 0) QuickLook.Show(fs[0]);
             else if (k == Key.F2) { var t = fs.Count == 1 ? tiles.First(z => z.F == fs[0]) : null; if (t != null) t.Rename(); }
             else if (by && !c && tiles.Count > 0) { var n = tiles.FirstOrDefault(z => z.F.Path == anchor); n = n == null || fs.Count == 0 ? tiles[0] : Next(n, k); if (n != null) Pick(n, false, false); } else return false; return true;
@@ -181,7 +187,7 @@ namespace AshikuOS
 
         void Blank(Point p)
         {
-            Pop.Menu(new[] { Steps.CanUndo ? new MItem(Steps.UndoName, "Ctrl+Z", delegate { Steps.Undo(); }) : null, Steps.CanRedo ? new MItem(Steps.RedoName, "Ctrl+Y", delegate { Steps.Redo(); }) : null, Steps.CanUndo || Steps.CanRedo ? MItem.S : null, new MItem("New Folder", "Ctrl+Shift+N", NewFolder), new MItem("Paste", "Ctrl+V", Paste), new MItem("Select All", "Ctrl+A", SelectAll), spots.Count > 0 ? new MItem("Clean Up", "", CleanUp) : null, Dialogs.Refresh ? new MItem("Refresh", "", delegate { Files(); }) : null, MItem.S, new MItem("Change Wallpaper…", "", delegate { SettingsWin.Open("Wallpaper"); }), new MItem("Edit Widgets…", "", delegate { SettingsWin.Open("Widgets"); }), new MItem("Show Widgets", "", delegate { Conf.Set("widgets", Conf.Get("widgets", "1") == "1" ? "0" : "1"); Widgets(); }) { Check = Conf.Get("widgets", "1") == "1" }, MItem.S, new MItem("Open Desktop in Finder", "", delegate { FinderWin.Open(Mine); }) }.Where(z => z != null).ToArray()).ShowAt(p.X + ((Point)W.Tag).X, p.Y + ((Point)W.Tag).Y);
+            Pop.Menu(new[] { Steps.CanUndo ? new MItem(Steps.UndoName, "Ctrl+Z", delegate { Steps.Undo(); }) : null, Steps.CanRedo ? new MItem(Steps.RedoName, "Ctrl+Y", delegate { Steps.Redo(); }) : null, Steps.CanUndo || Steps.CanRedo ? MItem.S : null, new MItem("New Folder", "Ctrl+Shift+N", NewFolder), new MItem("New Text File", "", delegate { Fresh(Tools.NewText(Mine)); }), new MItem("Paste", "Ctrl+V", Paste), new MItem("Select All", "Ctrl+A", SelectAll), spots.Count > 0 ? new MItem("Clean Up", "", CleanUp) : null, Dialogs.Refresh ? new MItem("Refresh", "", delegate { Files(); }) : null, MItem.S, new MItem("Change Wallpaper…", "", delegate { SettingsWin.Open("Wallpaper"); }), new MItem("Edit Widgets…", "", delegate { SettingsWin.Open("Widgets"); }), new MItem("Show Widgets", "", delegate { Conf.Set("widgets", Conf.Get("widgets", "1") == "1" ? "0" : "1"); Widgets(); }) { Check = Conf.Get("widgets", "1") == "1" }, MItem.S, new MItem("Open Desktop in Finder", "", delegate { FinderWin.Open(Mine); }) }.Where(z => z != null).ToArray()).ShowAt(p.X + ((Point)W.Tag).X, p.Y + ((Point)W.Tag).Y);
         }
 
         // Files run down the right-hand side, newest column to the left, as on a Mac.

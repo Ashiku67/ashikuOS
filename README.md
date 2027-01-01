@@ -27,9 +27,10 @@ Free and open source. A macOS-style desktop for Windows 10 and 11: menu bar, Doc
 ## What you get
 
 - **Every app looks at home.** Red, yellow and green buttons on the left, by one rule for all apps: browsers, Adobe, Slack, dialogs, and older tools that draw their own window. It does not go by a list of names, so apps you install later follow it too.
-- **A real Dock.** Magnification, running dots, recent apps, drag to reorder, hide by itself, on the left, bottom or right.
+- **A real Dock, in three parts.** The apps you keep, the apps that are open, and folders with the Trash. Pull an open app to the left and it stays. Drop an app or a folder on the Dock to keep it there, or lock the Dock so that nothing moves by accident. Magnification, running dots, hide by itself, on the left, bottom or right.
 - **Finder instead of Explorer.** Icons, list and columns, Quick Look with the space bar, favourites from Quick access. Click a PDF, Word, text or picture file in columns and see it at the side. Sort by date and files stand under Today, Yesterday and so on. Paste a path to go straight to a folder.
-- **Files the way your hands know them.** Select several with Ctrl, Shift or by drawing a rectangle, on the desktop and in Finder. Drag them into a folder, onto the Trash in the Dock, or to any place on the desktop, and they stay there. Delete moves them to the Trash, Ctrl+Z brings them back. It also undoes a copy, a move, a new name and a new folder.
+- **Files the way your hands know them.** Select several with Ctrl, Shift or by drawing a rectangle, on the desktop and in Finder. Drag them into a folder, onto the Trash in the Dock, or to any place on the desktop, and they stay there. Delete moves them to the Trash, Ctrl+Z brings them back. It also undoes a copy, a move, a new name and a new folder. Right-click to compress files, open a ZIP, duplicate, or make a new text file.
+- **Get Info.** Size, dates, picture dimensions, the app that opens it and a preview, in one small window. It works for files, folders, several things at once and whole disks.
 - **Find anything fast.** Alt+Space opens Spotlight: apps, files, sums and web search.
 - **All windows at a glance.** Mission Control, a Mac-style Alt+Tab, and a genie effect when you minimise.
 - **A desktop that moves.** 15 animated wallpapers and 7 widgets.
@@ -37,7 +38,7 @@ Free and open source. A macOS-style desktop for Windows 10 and 11: menu bar, Doc
 - **Text you can read.** Eight fonts, with size, thickness and spacing to your taste.
 - **Notifications in one place.** A banner slides in with a short sound, a red bubble in the Dock shows how many are waiting, and the whole list is under the clock. Do Not Disturb is one click away, and you can switch off any app.
 - **Two screens or more.** A menu bar on each one. Drag the screens into place, choose the main one, put the Dock on either, and give each its own wallpaper. It stays out of the way of a full-screen film, also while you work on the other screen.
-- **Light on the computer.** Animations stop when a window covers them, and Light mode suits slower machines.
+- **Light on the computer.** Wallpapers stop moving when windows cover them or nobody is at the computer, and Light mode suits slower machines.
 - **Stays up to date by itself**, if you want it to.
 - **Easy to undo.** Your files and programs stay where they are. Quit, and the Windows taskbar, wallpaper and pointer are back.
 
@@ -48,7 +49,7 @@ Free and open source. A macOS-style desktop for Windows 10 and 11: menu bar, Doc
 - Buttons and menus inside an app stay the way its maker drew them.
 - Windows does not let it touch programs that run as administrator, so those keep their Windows title bar.
 - The password box on the sign-in screen belongs to Windows and stays as it is.
-- A click on a notification opens the app, not the exact message.
+- A click on a notification goes to the message or page it is about, if the app that sent it allows that. Otherwise it opens the app.
 - Banners and their sound come from ashikuOS only while Do not disturb is on in Windows. Otherwise Windows shows its own, so that you never get two for one message. Bubbles and the list always work.
 - With two screens at different scales (say 100% and 150%), the buttons may be off in size or place.
 
@@ -91,14 +92,14 @@ To remove it, first switch off the options in System Settings > Lock Screen if y
 - Quit: the logo in the top left > **Quit ashikuOS**. The Windows taskbar, wallpaper and pointer come back.
 - Taskbar stuck hidden: run `Restore taskbar.bat`.
 - Spotlight: Alt+Space. Launchpad: the Windows key or Ctrl+Alt+L (the Start menu is still there with Ctrl+Esc). Mission Control: Win+Tab. App switcher: Alt+Tab.
-- Files, on the desktop and in Finder: Ctrl+A selects all, Delete moves to the Trash, Ctrl+Z undoes and Ctrl+Y does it again. This covers what you did in ashikuOS since it was opened, not what was done in File Explorer.
+- Files, on the desktop and in Finder: Ctrl+A selects all, Delete moves to the Trash, Ctrl+Z undoes and Ctrl+Y does it again. Ctrl+D duplicates, Ctrl+I or Alt+Enter opens Get Info, and Shift+Delete deletes for good after asking. This covers what you did in ashikuOS since it was opened, not what was done in File Explorer.
 - Dragging files moves them on the same disk and copies them to another disk. Hold Ctrl to copy, Shift to move. Desktop icons stand in a grid; right-click the desktop > **Clean Up** sorts them again.
 - Finder: Space for Quick Look, F2 to rename, F5 to refresh, Ctrl+1/2/3 for icons, list and columns. Paste a copied path with Ctrl+V, or press Ctrl+L to type one. Ctrl+Shift+. shows hidden folders. Drag the edge of a column to make it wider; double-click it to fit the names. Folders pinned to Quick access appear under Favourites.
 - The first start asks whether to keep **Refresh** in right-click menus. Change it later in System Settings > Desktop & Dock.
 - Preview: arrow keys for the next picture, wheel to zoom, Ctrl+R to rotate the view. The file itself is not changed.
 - Notifications: click the clock for the list. System Settings > Notifications has banners, sound, bubbles, hidden message text and a switch for each app.
 - Displays: System Settings > Displays. Undo puts the screens back.
-- Dock: drag to reorder, drag out to remove. Right-click an icon for options, including Change Icon.
+- Dock: drag to reorder, drag out to remove. Right-click an icon for options, including Change Icon. Right-click it also for **Keep Open Apps in Dock** and **Lock Dock**. Click a folder in the Dock for its newest files.
 - Lightshot, when installed, gets its own icon in the menu bar.
 - Real Mac icons: run `Export icons from my Mac.command` on your own Mac, then Desktop & Dock > Icons from your Mac > Import.
 

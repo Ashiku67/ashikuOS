@@ -9,7 +9,7 @@ namespace AshikuOS
     static partial class Scenes
     {
         const double Lean = .4; static readonly Point Sun = new Point(960, 505);
-        static readonly double[] Way = { 215, 300, 390, 480, 690, 860, 1020, 1175 }, Big = { 13, 20, 22, 17, 50, 38, 29, 28 }, Lap = { 46, 68, 92, 122, 172, 220, 266, 312 }, Start = { .60, .08, .36, .86, .44, .90, .16, .70 };
+        static readonly double[] Way = { 215, 300, 390, 480, 690, 860, 1020, 1175 }, Big = { 13, 20, 22, 17, 50, 38, 29, 28 }, Lap = { 74, 108, 146, 194, 270, 344, 412, 480 }, Start = { .60, .08, .36, .86, .44, .90, .16, .70 };
         static readonly string[] Air = { "#EBCCA8", "#FFDB8F", "#6FB4FF", "#FF9A66", "#FFCC94", "#FFD18A", "#A6F0FA", "#5C93FF" };
 
         // A see-through colour. PushOpacity would give the same picture, but needs a layer of the full size for every single speck.
@@ -21,17 +21,17 @@ namespace AshikuOS
             {
                 d.DrawRectangle(G(70, "#05060F", "#04040B", "#090617"), null, Wide); d.DrawEllipse(Glow("#5A4A22B8"), null, new Point(620, 800), 760, 420); d.DrawEllipse(Glow("#40702A90"), null, new Point(860, 760), 420, 260); d.DrawEllipse(Glow("#38224FC0"), null, new Point(1560, 250), 720, 380); d.DrawEllipse(Glow("#30A03A50"), null, new Point(1380, 860), 560, 280);
                 Stars(d, 8, 330, 1150, "#DDE6FF"); var r = new Random(5); for (int i = 0; i < 520; i++) { double u = r.NextDouble(), w = (r.NextDouble() + r.NextDouble() + r.NextDouble() - 1.5) * 150; var c = Faint(i % 3 == 0 ? "#FFE3C0" : "#BFD0FF", .12 + .5 * r.NextDouble()); Dot(d, c, -60 + u * 2040, 330 - 300 * u + 90 * Math.Sin(u * 3) + w, .5 + .7 * r.NextDouble()); }
+                // Orbits, the belt and the sun stand still, so they are part of this one picture. Only what moves costs anything.
+                d.PushTransform(new TranslateTransform(Sun.X, Sun.Y)); foreach (double q in Way) d.DrawEllipse(null, P("#34A9B8FF", 1.1), new Point(), q, q * Lean); r = new Random(12); for (int i = 0; i < 900; i++) { double a = r.NextDouble() * Math.PI * 2, q = 583 + (r.NextDouble() + r.NextDouble() + r.NextDouble() - 1.5) * 44, z = r.NextDouble(), m = .7 + 1.3 * z * z; d.DrawEllipse(Faint(i % 3 == 0 ? "#FFD9B0" : "#A8B2D8", .2 + .6 * r.NextDouble()), null, new Point(Math.Cos(a) * q, Math.Sin(a) * q * Lean), m, m * .8); }
+                Dot(d, Glow("#B8FF7A1E"), 0, 0, 250); Dot(d, Glow("#FFFFA83C"), 0, 0, 120); Star2(d); d.Pop();
             } } };
-            for (int i = 0; i < 12; i++) { var r = new Random(60 + i); l.Add(new Thing { X = 60 + r.NextDouble() * 1800, Y = 50 + r.NextDouble() * 900, Move = "twinkle", Secs = 3 + r.NextDouble() * 4, Delay = r.NextDouble() * 5, Draw = d => Star(d, 1.5) }); }
-            l.Add(new Thing { X = Sun.X, Y = Sun.Y, Depth = 8, Draw = d => { foreach (double q in Way) d.DrawEllipse(null, P("#34A9B8FF", 1.1), new Point(), q, q * Lean); } });
-            l.Add(new Thing { X = Sun.X, Y = Sun.Y, Depth = 8, Move = "wake", Secs = 620, Draw = d => { var r = new Random(12); for (int i = 0; i < 900; i++) { double a = r.NextDouble() * Math.PI * 2, q = 583 + (r.NextDouble() + r.NextDouble() + r.NextDouble() - 1.5) * 44, s = r.NextDouble(); d.DrawEllipse(Faint(i % 3 == 0 ? "#FFD9B0" : "#A8B2D8", .2 + .6 * r.NextDouble()), null, new Point(Math.Cos(a) * q, Math.Sin(a) * q), .7 + 1.3 * s * s, (.7 + 1.3 * s * s) / Lean * .8); } } });
+            for (int i = 0; i < 6; i++) { var r = new Random(60 + i); l.Add(new Thing { X = 60 + r.NextDouble() * 1800, Y = 50 + r.NextDouble() * 900, Move = "twinkle", Secs = 3 + r.NextDouble() * 4, Delay = r.NextDouble() * 5, Draw = d => Star(d, 1.5) }); }
             // The bright trail behind each planet.
-            for (int i = 0; i < 8; i++) { int k = i; l.Add(new Thing { X = Sun.X, Y = Sun.Y, Depth = 8, Move = "wake", Secs = Lap[i], Delay = Lap[i] * Start[i], Draw = d => { var c = Icons.C(Air[k]); int n = 56; for (int j = 0; j < n; j++) { double a = -j * 62.0 / n * Math.PI / 180, b = -(j + 1.1) * 62.0 / n * Math.PI / 180, f = 1 - j / (double)n; d.DrawLine(new Pen(new SolidColorBrush(Color.FromArgb((byte)(200 * f * f), c.R, c.G, c.B)), 1.4 + 1.6 * f), new Point(Math.Cos(a) * Way[k], Math.Sin(a) * Way[k]), new Point(Math.Cos(b) * Way[k], Math.Sin(b) * Way[k])); } } }); }
-            l.Add(new Thing { X = Sun.X, Y = Sun.Y, Depth = 8, Draw = d => { Dot(d, Glow("#B8FF7A1E"), 0, 0, 250); Dot(d, Glow("#FFFFA83C"), 0, 0, 120); Star2(d); } });
-            l.Add(new Thing { X = Sun.X, Y = Sun.Y, Depth = 8, Move = "twinkle", Secs = 7, Draw = d => { Dot(d, Glow("#90FFC36A"), 0, 0, 170); } });
+            for (int i = 0; i < 8; i++) { int k = i; l.Add(new Thing { X = Sun.X, Y = Sun.Y, Move = "wake", Secs = Lap[i], Delay = Lap[i] * Start[i], Draw = d => { var c = Icons.C(Air[k]); int n = 32; for (int j = 0; j < n; j++) { double a = -j * 34.0 / n * Math.PI / 180, b = -(j + 1.1) * 34.0 / n * Math.PI / 180, f = 1 - j / (double)n; d.DrawLine(new Pen(new SolidColorBrush(Color.FromArgb((byte)(200 * f * f), c.R, c.G, c.B)), 1.4 + 1.6 * f), new Point(Math.Cos(a) * Way[k], Math.Sin(a) * Way[k]), new Point(Math.Cos(b) * Way[k], Math.Sin(b) * Way[k])); } } }); }
+            l.Add(new Thing { X = Sun.X, Y = Sun.Y, Move = "twinkle", Secs = 7, Draw = d => { Dot(d, Glow("#90FFC36A"), 0, 0, 150); } });
             for (int i = 0; i < 8; i++)
             {
-                int k = i; double r = Big[i]; Func<string, Action<DrawingContext>, Thing> t = (kind, draw) => new Thing { X = Sun.X, Y = Sun.Y, Depth = 8, Move = "orbit", Secs = Lap[k], Delay = Lap[k] * Start[k], Part = new[] { Way[k], Way[k] * Lean, .2, kind == "shade" ? 1 : 0 }, Draw = draw };
+                int k = i; double r = Big[i]; Func<string, Action<DrawingContext>, Thing> t = (kind, draw) => new Thing { X = Sun.X, Y = Sun.Y, Move = "orbit", Secs = Lap[k], Delay = Lap[k] * Start[k], Part = new[] { Way[k], Way[k] * Lean, .2, kind == "shade" ? 1 : 0 }, Draw = draw };
                 l.Add(t("body", d => { Dot(d, Glow(Air[k].Replace("#", k == 0 ? "#28" : "#58")), 0, 0, r * 1.75); if (k == 5) Ring(d, r, true); Globe(d, k, r); }));
                 l.Add(t("shade", d => { var c = Icons.C("#04040C"); var g = new RadialGradientBrush(new GradientStopCollection { new GradientStop(Color.FromArgb(0, c.R, c.G, c.B), 0), new GradientStop(Color.FromArgb(0, c.R, c.G, c.B), .42), new GradientStop(Color.FromArgb(150, c.R, c.G, c.B), .72), new GradientStop(Color.FromArgb(235, c.R, c.G, c.B), 1) }) { Center = new Point(.16, .5), GradientOrigin = new Point(.16, .5), RadiusX = .84, RadiusY = .84 }; Dot(d, g, 0, 0, r + .6); }));
                 if (k == 5) l.Add(t("body", d => Ring(d, r, false)));

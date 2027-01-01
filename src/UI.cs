@@ -279,6 +279,15 @@ namespace AshikuOS
             var g = new Grid(); g.ColumnDefinitions.Add(new ColumnDefinition()); g.ColumnDefinitions.Add(new ColumnDefinition()); var no = Button("No", false, delegate { w.Close(); }); var yes = Button("Yes", true, delegate { Updates.Set(true); w.Close(); }); Grid.SetColumn(yes, 1); g.Children.Add(no); g.Children.Add(yes); sp.Children.Add(g);
             w = Panel(sp, 320, true); return w;
         }
+        // Says that something takes a while; it closes by itself when that is done.
+        public static Window Busy(string title, Action stop)
+        {
+            Window w = null; var sp = new StackPanel { Margin = new Thickness(18, 18, 18, 16) }; var t = UI.T(title, 13, UI.Text, FontWeights.SemiBold); t.TextWrapping = TextWrapping.Wrap; sp.Children.Add(t); sp.Children.Add(new ProgressBar { IsIndeterminate = true, Height = 5, Margin = new Thickness(0, 12, 0, 14), Foreground = UI.Blue, Background = UI.Line, BorderThickness = new Thickness(0) }); var b = Button("Cancel", false, delegate { stop(); w.Close(); }); b.Width = 96; b.HorizontalAlignment = HorizontalAlignment.Right; sp.Children.Add(b); w = Panel(sp, 300, false); return w;
+        }
+        public static Window Tell(string title, string text)
+        {
+            Window w = null; var sp = new StackPanel { Margin = new Thickness(18, 20, 18, 16) }; foreach (var t in new[] { UI.T(title, 14, UI.Text, FontWeights.SemiBold), UI.T(text, 12, UI.Sub) }) { t.TextAlignment = TextAlignment.Center; t.TextWrapping = TextWrapping.Wrap; t.TextTrimming = TextTrimming.None; t.Margin = new Thickness(0, 0, 0, 8); sp.Children.Add(t); } sp.Children.Add(Button("OK", true, delegate { w.Close(); })); w = Panel(sp, 280, false); return w;
+        }
         public static Window Ask(string title, string text, string yes, Action act)
         {
             Window w = null; var sp = new StackPanel { Margin = new Thickness(18, 20, 18, 16) };

@@ -13,14 +13,14 @@ using System.Windows.Threading;
 
 [assembly: System.Reflection.AssemblyTitle("ashikuOS launcher")]
 [assembly: System.Reflection.AssemblyProduct("ashikuOS")]
-[assembly: System.Reflection.AssemblyVersion("2.9.4.0")]
-[assembly: System.Reflection.AssemblyFileVersion("2.9.4.0")]
+[assembly: System.Reflection.AssemblyVersion("2.9.5.0")]
+[assembly: System.Reflection.AssemblyFileVersion("2.9.5.0")]
 
 namespace AshikuOS
 {
     static class App
     {
-        public const string Version = "2.9.4"; public static bool Test; public static double S = 1; public static readonly uint Pid = (uint)Process.GetCurrentProcess().Id;
+        public const string Version = "2.9.5"; public static bool Test; public static double S = 1; public static readonly uint Pid = (uint)Process.GetCurrentProcess().Id;
         public static Dock Dock; static readonly List<MenuBar> bars = new List<MenuBar>(); public static List<MenuBar> Bars { get { return bars; } } static AppBar dockStrip; static readonly List<Desk> desks = new List<Desk>(); static DateTime iconDay = DateTime.Today; static readonly List<AppBar> strips = new List<AppBar>(); static Application app; static DispatcherTimer tick; static bool keepTaskbar, quitting; static uint cmdMsg, tbMsg; static string file; static string[] frameTest; static int netTick; static IntPtr hot; const string SinkName = "ashikuOS.sink"; static HwndSource sink;
         public static string SpotKey = "Alt+Space";
         static readonly string Exe = typeof(App).Assembly.Location;
@@ -59,7 +59,7 @@ namespace AshikuOS
             {
                 bool quickly = !Test && Apps.Remembered(); if (!quickly) try { Apps.Load(); } catch (Exception e) { Conf.Log(e); } StartLog.Mark(quickly ? "apps remembered" : "apps read");
                 app.Dispatcher.BeginInvoke((Action)delegate { Dock.LoadPins(); if (Test) SelfTest(); else { foreach (var k in desks) k.Restyle(); Tick(); Frames.Start(); Keys2.Start(); if (Pointer.On) Pointer.Apply(); StartLog.Mark("icons"); app.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, (Action)delegate { filled = true; Reveal(); }); if (calm) After(); else Settled(); Notes.Start(); } });
-                while (Settling && !quitting) Thread.Sleep(500); if (quickly) { try { Apps.Load(); } catch (Exception e) { Conf.Log(e); } } if (!Test) { KeepLogin(); Application.Current.Dispatcher.BeginInvoke((Action)LockScreen.Keep); Lettering.Tidy(); Apps.Prepare(); Thread.Sleep(4000); GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect(); N.Trim(); }
+                while (Settling && !quitting) Thread.Sleep(500); if (quickly) { try { Apps.Load(); } catch (Exception e) { Conf.Log(e); } app.Dispatcher.BeginInvoke((Action)delegate { if (Dock != null && !quitting) Dock.Again(); }); } if (!Test) { KeepLogin(); Application.Current.Dispatcher.BeginInvoke((Action)LockScreen.Keep); Lettering.Tidy(); Apps.Prepare(); Thread.Sleep(4000); GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect(); N.Trim(); }
             }); t.SetApartmentState(ApartmentState.STA); t.IsBackground = true; t.Start();
             if (Test) return;
             if (!keepTaskbar) { Taskbar.Hide(); Process.Start(new ProcessStartInfo(Exe, "--guard " + Pid) { UseShellExecute = false }); }
@@ -286,6 +286,8 @@ namespace AshikuOS
                 app.Shutdown(); return;
             }
             if (file.EndsWith("files")) { Directory.CreateDirectory(file); desks[0].Restyle(); Pump(300); File.WriteAllLines(Path.Combine(file, "files.txt"), Steps.Check(Path.Combine(file, "filetest"), Pump, DemoDesk == null ? null : desks[0], DemoDesk)); app.Shutdown(); return; }
+            if (file.EndsWith("info")) { Directory.CreateDirectory(file); string td = Path.Combine(file, "Trip"); Directory.CreateDirectory(td); foreach (string q in new[] { "plan.txt", "notes.txt" }) File.WriteAllText(Path.Combine(td, q), new string('x', 5000)); using (var z = File.Create(Path.Combine(td, "Sea.png"))) { var e = new PngBitmapEncoder(); e.Frames.Add(BitmapFrame.Create(Scenes.Paint("Silk", 960, 540))); e.Save(z); } Pump(900); foreach (bool dk in new[] { false, true }) { UI.Dark = dk; Restyle(); var wi = new[] { Info.Show(new List<FI> { FI.Of(Path.Combine(td, "Sea.png")) }), Info.Show(new List<FI> { FI.Of(td) }), Info.Show(new List<FI> { Info.Item("C:\\") }) }; for (int k = 0; k < 3; k++) { wi[k].Tag = new Point(420 + k * 370, 60); } Dock.Update(Apps.All.Where(x => x.Name == "Google Chrome" || x.Name == "Slack" || x.Name == "Paint").Select(x => new Win { App = x, Title = "x" }).ToList()); Pump(1200); for (int k = 0; k < 90; k++) Dock.Glance(-1); Shot("info" + (dk ? "-dark" : ""), bars[0].W, wi[0], wi[1], wi[2], Dock.W); foreach (var x in wi) x.Close(); } app.Shutdown(); return; }
+            if (file.EndsWith("dock")) { Directory.CreateDirectory(file); string dd = Path.Combine(file, "stack"); if (Directory.Exists(dd)) Directory.Delete(dd, true); Directory.CreateDirectory(dd); File.WriteAllLines(Path.Combine(file, "dock.txt"), AshikuOS.Dock.Check(Dock, Pump, dd).Concat(Tools.Check(dd, Pump))); app.Shutdown(); return; }
             if (file.EndsWith("film")) { Film(); return; }
             Conf.Test("autohide", "0"); Dock.Configure(); Directory.CreateDirectory(file); var b = bars[0]; desks[0].Restyle(); Pump(1500); Shot("1-desktop", b.W, Dock.W); Dock.Simulate(4); Shot("2-dock-hover", b.W, Dock.W);
             b.Demo("logo"); Shot("3-menu", b.W, Pop.Current.W, Dock.W); b.Demo("cc"); Shot("4-control", b.W, Pop.Current.W, Dock.W); b.Demo("clock"); Shot("5-calendar", b.W, Pop.Current.W, Dock.W); Pop.CloseAll();

@@ -19,7 +19,7 @@ using System.Xml;
 
 namespace AshikuOS
 {
-    class Note { public long Order; public string From = "", Title = "", Text = "", Picture = "", Tag = ""; public DateTime At; public bool Silent, Progress; }
+    class Note { public long Order; public string From = "", Title = "", Text = "", Picture = "", Tag = "", Launch = "", Kind = ""; public DateTime At; public bool Silent, Progress; }
 
     // Reads the list of notifications Windows keeps on this computer. It is only read, never written, and nothing leaves the computer.
     static class Notes
@@ -99,6 +99,7 @@ namespace AshikuOS
                 var d = new XmlDocument { XmlResolver = null }; using (var r = XmlReader.Create(new StringReader(xml.TrimStart('\uFEFF')), new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null })) d.Load(r);
                 var t = d.SelectNodes("/toast/visual/binding[1]//text[not(@placement='attribution')]").Cast<XmlNode>().Select(x => Regex.Replace(x.InnerText, "\\s+", " ").Trim()).Where(x => x != "" && !x.StartsWith("ms-resource:")).ToList();
                 if (t.Count > 0) n.Title = Cut(t[0], 120); if (t.Count > 1) n.Text = Cut(string.Join("\n", t.Skip(1).Take(4)), 400);
+                var w = d.SelectSingleNode("/toast/@launch"); if (w != null) n.Launch = w.Value; w = d.SelectSingleNode("/toast/@activationType"); if (w != null) n.Kind = w.Value.ToLowerInvariant();
                 var a = d.SelectSingleNode("/toast/audio/@silent"); n.Silent = a != null && a.Value.ToLowerInvariant() == "true"; n.Progress = d.SelectSingleNode("//progress") != null;
                 // Only pictures that are already on this computer; one on the internet would tell somebody that you got the message.
                 var p = d.SelectSingleNode("//image[@placement='appLogoOverride']/@src"); if (p != null) { string s = p.Value; if (s.StartsWith("file:///", StringComparison.OrdinalIgnoreCase)) s = Uri.UnescapeDataString(s.Substring(8)); if (Regex.IsMatch(s, "^[A-Za-z]:[\\\\/]")) n.Picture = s.Replace('/', '\\'); }
@@ -169,7 +170,11 @@ namespace AshikuOS
 
         public static void Open(Note n)
         {
-            var a = Of(n.From); Saw(a); var w = Apps.Windows().FirstOrDefault(z => z.App == a); if (w != null) { if (N.IsIconic(w.H)) Genie.Restore(w.H); else N.Activate(w.H); } else if (Apps.All.Contains(a)) a.Launch(); App.Soon();
+            var a = Of(n.From); Saw(a); Reach.Go(n, delegate { Show(a); }); App.Soon();
+        }
+        static void Show(AppInfo a)
+        {
+            var w = Apps.Windows().FirstOrDefault(z => z.App == a); if (w != null) { if (N.IsIconic(w.H)) Genie.Restore(w.H); else N.Activate(w.H); } else if (Apps.All.Contains(a)) a.Launch(); App.Soon();
         }
         public static string When(DateTime t) { var d = DateTime.Now - t; var c = System.Globalization.CultureInfo.InvariantCulture; return d.TotalSeconds < 60 ? "now" : d.TotalMinutes < 60 ? (int)d.TotalMinutes + "m ago" : t.Date == DateTime.Today ? t.ToString("h:mm tt", c) : t.Date == DateTime.Today.AddDays(-1) ? "Yesterday" : t.ToString("ddd d MMM", c); }
 
@@ -182,7 +187,7 @@ namespace AshikuOS
         }
         public static List<string> Check()
         {
-            var o = new List<string>(); Action<string, bool> ok = (n, v) => o.Add((v ? "ok    " : "WRONG ") + n);
+            var o = new List<string>(); Action<string, bool> ok = (n, v) => o.Add((v ? "ok    " : "WRONG ") + n); Reach.Check(ok);
             var p = Parse("<toast launch='x'><visual><binding template='ToastGeneric'><text>Hello &amp; you</text><text>line\n two</text><text placement='attribution'>via X</text><image placement='appLogoOverride' src='https://example.com/a.png'/></binding></visual><audio silent='true'/></toast>"); ok("title and text", p.Title == "Hello & you" && p.Text == "line two"); ok("silent", p.Silent); ok("no picture from the internet", p.Picture == "");
             ok("local picture", Parse("<toast><visual><binding><text>a</text><image placement='appLogoOverride' src='file:///C:/a%20b.png'/></binding></visual></toast>").Picture == "C:\\a b.png"); ok("broken text is no crash", Parse("<toast><vis").Title == "" && Parse("").Title == ""); ok("outside files are refused", Parse("<!DOCTYPE a [<!ENTITY x SYSTEM 'file:///C:/Windows/win.ini'>]><toast><visual><binding><text>&x;</text></binding></visual></toast>").Title == "");
             Fake(); var wa = Of(Waiting[0].From); var cl = Of(Waiting[4].From); var c = Counts(new DockItem[0]); ok("bubble from the app itself", c[wa] == 12); ok("bubble from what was sent", c[cl] == 1); Saw(cl); ok("opening the app clears it", !Counts(new DockItem[0]).ContainsKey(cl));
