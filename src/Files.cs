@@ -97,18 +97,28 @@ namespace AshikuOS
     {
         [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] struct OP { public IntPtr h; public uint f; public string from, to; public ushort fl; public bool ab; public IntPtr map; public string t; }
         [DllImport("shell32.dll", CharSet = CharSet.Unicode)] static extern int SHFileOperation(ref OP o);
-        // Goes through Windows' own copy engine: progress, name clashes and Undo all work as usual.
-        static void Run(uint fn, IEnumerable<string> from, string to, ushort fl) { string a = string.Join("\0", from) + "\0\0"; string b = to == null ? null : to + "\0\0"; var t = new Thread(delegate() { var o = new OP { f = fn, from = a, to = b, fl = fl }; SHFileOperation(ref o); }); t.SetApartmentState(ApartmentState.STA); t.Start(); }
-        public static void Trash(IEnumerable<string> p) { Run(3, p, null, 0x40 | 0x10 | 0x4000); }
-        public static void Copy(IEnumerable<string> p, string to) { bool same = p.Any(x => string.Equals(Path.GetDirectoryName(x), to.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)); Run(2, p, to, (ushort)(0x40 | (same ? 8 : 0))); }
-        public static void Move(IEnumerable<string> p, string to) { var l = p.Where(x => !string.Equals(Path.GetDirectoryName(x), to.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase) && !string.Equals(x, to, StringComparison.OrdinalIgnoreCase)).ToList(); if (l.Count > 0) Run(1, l, to, 0x40); }
-        public static void Rename(string p, string name) { if (name == "" || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || name == Path.GetFileName(p)) return; Run(4, new[] { p }, Path.Combine(Path.GetDirectoryName(p), name), 0x40); }
-        public static string NewFolder(string dir) { string n = Path.Combine(dir, "untitled folder"); int i = 2; while (Directory.Exists(n) || File.Exists(n)) n = Path.Combine(dir, "untitled folder " + i++); try { Directory.CreateDirectory(n); return n; } catch (Exception e) { Conf.Log(e); return null; } }
+        // Goes through Windows' own copy engine, so progress and questions about equal names look as usual. What came of it is remembered for Ctrl+Z.
+        public static void Sh(uint fn, IEnumerable<string> from, IEnumerable<string> to, ushort fl) { var o = new OP { f = fn, from = string.Join("\0", from) + "\0\0", to = to == null ? null : string.Join("\0", to) + "\0\0", fl = fl }; SHFileOperation(ref o); }
+        // Each thing to a place of its own: from, to.
+        public static void Shift(List<string[]> m) { if (m.Count == 1 && string.Equals(Path.GetDirectoryName(m[0][0]), Path.GetDirectoryName(m[0][1]), StringComparison.OrdinalIgnoreCase)) Sh(4, new[] { m[0][0] }, new[] { m[0][1] }, 0x40); else if (m.Count > 0) Sh(1, m.Select(x => x[0]), m.Select(x => x[1]), 0x40 | 1 | 0x200); }
+        public static void Trash(IEnumerable<string> p, Action done = null) { var l = p.ToList(); Steps.Do(() => Steps.Bin(l), done); }
+        public static void Copy(IEnumerable<string> p, string to)
+        {
+            var l = p.ToList(); bool same = l.Any(x => string.Equals(Path.GetDirectoryName(x), to.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase));
+            Steps.Do(delegate { var was = new HashSet<string>(Directory.GetFileSystemEntries(to), StringComparer.OrdinalIgnoreCase); Sh(2, l, new[] { to }, (ushort)(0x40 | (same ? 8 : 0))); return new Steps.Step { Name = "Copy", Made = Directory.GetFileSystemEntries(to).Where(x => !was.Contains(x) && l.Any(s => Path.GetFileName(x).StartsWith(Path.GetFileNameWithoutExtension(s), StringComparison.OrdinalIgnoreCase))).ToList() }; }, null);
+        }
+        public static void Move(IEnumerable<string> p, string to)
+        {
+            var l = p.Where(x => !string.Equals(Path.GetDirectoryName(x), to.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase) && !string.Equals(x, to, StringComparison.OrdinalIgnoreCase)).Select(x => new[] { x, Path.Combine(to, Path.GetFileName(x)) }).ToList(); if (l.Count == 0) return;
+            Steps.Do(delegate { var free = l.Where(m => !Steps.There(m[1])).ToList(); Sh(1, l.Select(m => m[0]), new[] { to }, 0x40); return new Steps.Step { Name = "Move", Moves = free.Where(m => Steps.There(m[1]) && !Steps.There(m[0])).ToList() }; }, null);
+        }
+        public static void Rename(string p, string name) { if (name == "" || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || name == Path.GetFileName(p)) return; string n = Path.Combine(Path.GetDirectoryName(p), name); Steps.Do(delegate { bool free = !Steps.There(n) || string.Equals(n, p, StringComparison.OrdinalIgnoreCase); Sh(4, new[] { p }, new[] { n }, 0x40); return !free || !Steps.There(n) ? null : new Steps.Step { Name = "Rename", Moves = new List<string[]> { new[] { p, n } } }; }, null); }
+        public static string NewFolder(string dir) { string n = Path.Combine(dir, "untitled folder"); int i = 2; while (Directory.Exists(n) || File.Exists(n)) n = Path.Combine(dir, "untitled folder " + i++); try { Directory.CreateDirectory(n); Steps.Did(new Steps.Step { Name = "New Folder", Made = new List<string> { n } }); return n; } catch (Exception e) { Conf.Log(e); return null; } }
         public static void Clip(IEnumerable<string> p, bool cut) { try { var c = new StringCollection(); c.AddRange(p.ToArray()); var d = new DataObject(); d.SetFileDropList(c); d.SetData("Preferred DropEffect", new MemoryStream(new byte[] { (byte)(cut ? 2 : 5), 0, 0, 0 })); Clipboard.SetDataObject(d, true); } catch (Exception e) { Conf.Log(e); } }
         public static void CopyPath(List<string> p) { try { Clipboard.SetText(string.Join("\r\n", p.ToArray())); } catch (Exception e) { Conf.Log(e); } }
         public static void Paste(string dir)
         {
-            try { if (!Clipboard.ContainsFileDropList()) return; var l = Clipboard.GetFileDropList().Cast<string>().ToList(); var m = Clipboard.GetData("Preferred DropEffect") as MemoryStream; if (m != null && m.ReadByte() == 2) Move(l, dir); else Copy(l, dir); } catch (Exception e) { Conf.Log(e); }
+            try { if (!Clipboard.ContainsFileDropList()) return; var l = Clipboard.GetFileDropList().Cast<string>().ToList(); var m = Clipboard.GetData("Preferred DropEffect") as MemoryStream; if (m != null && m.ReadByte() == 2) { Move(l, dir); Clipboard.Clear(); } else Copy(l, dir); } catch (Exception e) { Conf.Log(e); }
         }
         public static void Drop(DragEventArgs e, string dir)
         {

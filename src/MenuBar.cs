@@ -116,6 +116,7 @@ namespace AshikuOS
         }
         List<MItem> EditMenu()
         {
+            var k = App.MainDesk; if (!Has && cur == Apps.Finder && k != null) return new List<MItem> { new MItem(Steps.UndoName, "Ctrl+Z", Steps.CanUndo ? (Action)delegate { Steps.Undo(); } : null), new MItem(Steps.RedoName, "Ctrl+Y", Steps.CanRedo ? (Action)delegate { Steps.Redo(); } : null), MItem.S, new MItem("Copy", "Ctrl+C", k.Copy), new MItem("Paste", "Ctrl+V", k.Paste), new MItem("Select All", "Ctrl+A", k.SelectAll) };
             return new[] { K("Undo", "Ctrl+Z", 17, 90), K("Redo", "Ctrl+Y", 17, 89), MItem.S, K("Cut", "Ctrl+X", 17, 88), K("Copy", "Ctrl+C", 17, 67), K("Paste", "Ctrl+V", 17, 86), K("Select All", "Ctrl+A", 17, 65), MItem.S, K("Find…", "Ctrl+F", 17, 70), K("Emoji & Symbols", "Win+.", 0x5B, 0xBE) }.Select(m => m.Sep ? m : NeedWin(m)).ToList();
         }
         List<MItem> ViewMenu()

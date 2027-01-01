@@ -75,9 +75,16 @@ namespace AshikuOS
                 string t = ""; try { t = (it.ExtendedProperty("System.Link.TargetParsingPath") as string) ?? ""; } catch { }
                 if (new[] { ".url", ".chm", ".html", ".htm", ".txt", ".pdf" }.Any(x => t.ToLowerInvariant().EndsWith(x))) continue;
                 if (string.Equals(t, Me, StringComparison.OrdinalIgnoreCase)) continue;
-                list.Add(new AppInfo { Id = id, Name = name, Target = t });
+                list.Add(All.FirstOrDefault(x => x.Id == id && x.Name == name && x.Target == t) ?? new AppInfo { Id = id, Name = name, Target = t });
             }
             list.Add(Viewer.App_); All = list.OrderBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+            if (!App.Test) try { File.WriteAllLines(Memo, list.Where(a => a != Viewer.App_ && (a.Id + a.Name + a.Target).IndexOfAny(new[] { '\t', '\n', '\r' }) < 0).Select(a => a.Id + "\t" + a.Name + "\t" + a.Target).ToArray()); } catch (Exception e) { Conf.Log(e); }
+        }
+        static string Memo { get { return Path.Combine(Conf.Dir, "apps.txt"); } }
+        // The apps of last time, so that the Dock is there at once; the real list is read a little later.
+        public static bool Remembered()
+        {
+            try { if (!File.Exists(Memo)) return false; var l = File.ReadAllLines(Memo).Select(x => x.Split('\t')).Where(p => p.Length == 3).Select(p => new AppInfo { Id = p[0], Name = p[1], Target = p[2] }).ToList(); if (l.Count < 5) return false; l.Add(Viewer.App_); All = l.OrderBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase).ToList(); return true; } catch (Exception e) { Conf.Log(e); return false; }
         }
 
         public static void Icon(AppInfo a, bool big = false)

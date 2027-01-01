@@ -28,7 +28,7 @@ namespace AshikuOS
             if (busy) return; busy = true; ready = preview; var shown = new ManualResetEvent(false);
             GC.KeepAlive(Icons.Logo); GC.KeepAlive(UI.Blue); var areas = new List<Rect>(); int main = 0; foreach (var s in System.Windows.Forms.Screen.AllScreens) { if (s.Primary) main = areas.Count; areas.Add(new Rect(s.Bounds.Left / App.S, s.Bounds.Top / App.S, s.Bounds.Width / App.S, s.Bounds.Height / App.S)); }
             if (Conf.Get("bootsound", "1") == "1") ThreadPool.QueueUserWorkItem(delegate { try { player = new System.Media.SoundPlayer(new MemoryStream(Chime.Wav())); player.Play(); } catch (Exception e) { Conf.Log(e); } });
-            var t = new Thread(delegate() { try { Run(areas, main, shown); } catch (Exception e) { Conf.Log(e); } finally { busy = false; shown.Set(); } }); t.SetApartmentState(ApartmentState.STA); t.IsBackground = true; t.Start(); shown.WaitOne(1500);
+            var t = new Thread(delegate() { try { Run(areas, main, shown); } catch (Exception e) { Conf.Log(e); } finally { busy = false; shown.Set(); Cover.Close(); } }); t.SetApartmentState(ApartmentState.STA); t.IsBackground = true; t.Start(); shown.WaitOne(1500);
         }
 
         public class Face : Grid
@@ -57,13 +57,15 @@ namespace AshikuOS
                 var a = areas[i]; var w = new Window { WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false, ShowActivated = false, Topmost = true, Background = Brushes.Black, WindowStartupLocation = WindowStartupLocation.Manual, Left = a.X, Top = a.Y, Width = a.Width, Height = a.Height, Title = "ashikuOS startup", Content = i == main ? face : new Grid { Background = Brushes.Black, Cursor = System.Windows.Input.Cursors.None } };
                 w.MouseDown += delegate { skip = true; }; var h = new WindowInteropHelper(w).EnsureHandle(); SetWindowLong(h, -20, N.GetWindowLong(h, -20) | 0x80000 | 0x80 | 0x08000000); SetLayeredWindowAttributes(h, 0, 255, 2); w.Show(); ws.Add(w); hs.Add(h);
             }
-            var sw = Stopwatch.StartNew(); double last = 0, end = -1; EventHandler f = null; var d = Dispatcher.CurrentDispatcher; ws[main].ContentRendered += delegate { shown.Set(); };
+            var sw = Stopwatch.StartNew(); double last = 0, end = -1; EventHandler f = null; var d = Dispatcher.CurrentDispatcher; ws[main].ContentRendered += delegate { shown.Set(); StartLog.Mark("startup screen drawn"); Cover.Close(); };
+            // Behind the lock screen Windows draws nothing, so the pictures stop coming. Then there is nobody to play to either: just make room.
+            var idle = Stopwatch.StartNew(); var g = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) }; g.Tick += delegate { if (idle.Elapsed.TotalSeconds < 1.5 || !ready && sw.Elapsed.TotalSeconds < 20) return; g.Stop(); CompositionTarget.Rendering -= f; foreach (var w in ws) w.Close(); d.BeginInvokeShutdown(DispatcherPriority.Background); }; g.Start();
             f = delegate
             {
-                double t = sw.Elapsed.TotalSeconds, dt = Math.Min(.05, t - last); if (dt < .001) return; last = t; bool full = face.Step(t, dt, ready || t > 15);
+                double t = sw.Elapsed.TotalSeconds, dt = Math.Min(.05, t - last); if (dt < .001) return; last = t; idle.Restart(); bool full = face.Step(t, dt, ready || t > 15);
                 if (end < 0 && (full || skip && ready || t > 20)) end = t + (skip ? 0 : .2); if (end < 0 || t < end) return;
                 double q = Math.Min(1, (t - end) / .65); q = q * q * (3 - 2 * q); foreach (var h in hs) SetLayeredWindowAttributes(h, 0, (byte)(255 * (1 - q)), 2);
-                if (q >= 1) { CompositionTarget.Rendering -= f; foreach (var w in ws) w.Close(); d.BeginInvokeShutdown(DispatcherPriority.Background); }
+                if (q >= 1) { g.Stop(); CompositionTarget.Rendering -= f; foreach (var w in ws) w.Close(); d.BeginInvokeShutdown(DispatcherPriority.Background); }
             };
             CompositionTarget.Rendering += f; Dispatcher.Run();
         }

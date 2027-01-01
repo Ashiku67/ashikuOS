@@ -74,13 +74,15 @@ namespace AshikuOS
             im.Width = w; im.Height = t; Canvas.SetLeft(im, area.ActualWidth / 2 + x - w / 2); Canvas.SetTop(im, area.ActualHeight / 2 + y - t / 2); pct.Text = Math.Round(zoom * 100) + "%";
         }
         void Turn() { turn.Angle = (turn.Angle + 90) % 360; if (fit) Fit(); else Lay(); }
-        void Trash() { string p = all[at]; FileOps.Trash(new[] { p }); if (File.Exists(p)) return; all.RemoveAt(at); if (all.Count == 0) { W.Close(); return; } at = Math.Min(at, all.Count - 1); Load(); }
+        string gone; int goneAt;
+        void Trash() { string p = all[at]; FileOps.Trash(new[] { p }, delegate { int i = all.IndexOf(p); if (i < 0 || File.Exists(p)) return; gone = p; goneAt = i; all.RemoveAt(i); if (all.Count == 0) { W.Close(); return; } if (i < at) at--; at = Math.Min(at, all.Count - 1); Load(); }); }
+        void Undo() { Steps.Undo(delegate { if (gone == null || !File.Exists(gone) || all.Contains(gone)) return; at = Math.Min(goneAt, all.Count); all.Insert(at, gone); gone = null; Load(); }); }
         void Raw() { try { Process.Start(new ProcessStartInfo(all[at]) { UseShellExecute = true }); } catch (Exception e) { Conf.Log(e); } }
         List<MItem> More() { string p = all[at]; return new List<MItem> { new MItem("Actual Size", "Ctrl+0", delegate { Zoom(1 / zoom); }), new MItem("Zoom to Fit", "Ctrl+9", Fit), new MItem("Rotate", "Ctrl+R", Turn), MItem.S, new MItem("Copy", "Ctrl+C", delegate { FileOps.Clip(new[] { p }, false); }), new MItem("Show in Finder", "", delegate { FinderWin.Open(Path.GetDirectoryName(p), p); }), new MItem("Open in Windows App", "", Raw), new MItem("Get Info", "", delegate { FileOps.Props(p); }), MItem.S, new MItem("Move to Trash", "Del", Trash) }; }
         void Keys(object s, KeyEventArgs e)
         {
             bool c = (Keyboard.Modifiers & ModifierKeys.Control) != 0; e.Handled = true; var k = e.Key;
-            if (k == Key.Right || k == Key.Down || k == Key.Space) Step(1); else if (k == Key.Left || k == Key.Up) Step(-1); else if (k == Key.Escape || (c && k == Key.W)) W.Close(); else if (k == Key.OemPlus || k == Key.Add) Zoom(1.25); else if (k == Key.OemMinus || k == Key.Subtract) Zoom(1 / 1.25); else if (c && (k == Key.D0 || k == Key.NumPad0)) Zoom(1 / zoom); else if (c && k == Key.D9) Fit(); else if (c && k == Key.R) Turn(); else if (c && k == Key.C) FileOps.Clip(new[] { all[at] }, false); else if (k == Key.Delete) Trash(); else if (k == Key.F11) Big(); else e.Handled = false;
+            if (k == Key.Right || k == Key.Down || k == Key.Space) Step(1); else if (k == Key.Left || k == Key.Up) Step(-1); else if (k == Key.Escape || (c && k == Key.W)) W.Close(); else if (k == Key.OemPlus || k == Key.Add) Zoom(1.25); else if (k == Key.OemMinus || k == Key.Subtract) Zoom(1 / 1.25); else if (c && (k == Key.D0 || k == Key.NumPad0)) Zoom(1 / zoom); else if (c && k == Key.D9) Fit(); else if (c && k == Key.R) Turn(); else if (c && k == Key.C) FileOps.Clip(new[] { all[at] }, false); else if (k == Key.Delete || c && k == Key.Back) Trash(); else if (c && k == Key.Z) Undo(); else if (k == Key.F11) Big(); else e.Handled = false;
         }
     }
 }

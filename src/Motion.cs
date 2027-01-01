@@ -89,8 +89,18 @@ namespace AshikuOS
         }
         public static void Stop() { if (tid != 0) PostThreadMessage(tid, 0x12, IntPtr.Zero, IntPtr.Zero); tid = 0; }
         static bool Held(int v) { return (N.GetAsyncKeyState(v) & 0x8000) != 0; }
+        // The Windows key on its own opens Launchpad. Together with another key it does what it always did, and Ctrl+Esc still opens the Start menu.
+        static bool alone; public static bool Win { get { return Conf.Get("winkey", "1") == "1"; } }
+        static void Alone(IntPtr w, IntPtr l)
+        {
+            var k = (K)Marshal.PtrToStructure(l, typeof(K)); int m = (int)w; bool down = m == 0x100 || m == 0x104; if (k.vk == 0xE8) return;
+            if (k.vk != 0x5B && k.vk != 0x5C) { if (down) alone = false; return; }
+            if (down) { if (!Held(0x5B) && !Held(0x5C)) alone = !Held(16) && !Held(17) && !Held(18); return; }
+            if (!alone) return; alone = false; if (App.Calm) return; /* an unused key in between, so that Windows does not see the Windows key on its own */ N.Keys(0xE8); ui.BeginInvoke((Action)App.Launchpad);
+        }
         static IntPtr Proc(int c, IntPtr w, IntPtr l)
         {
+            if (c >= 0 && Win) Alone(w, l);
             if (c >= 0 && Conf.Get("switcher", "1") == "1")
             {
                 var k = (K)Marshal.PtrToStructure(l, typeof(K)); int m = (int)w; bool down = m == 0x100 || m == 0x104;

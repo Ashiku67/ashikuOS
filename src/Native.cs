@@ -213,15 +213,19 @@ namespace AshikuOS
             IntPtr s = IntPtr.Zero;
             while ((s = N.FindWindowEx(IntPtr.Zero, s, "Shell_SecondaryTrayWnd", null)) != IntPtr.Zero) yield return s;
         }
+        [DllImport("user32.dll")] static extern IntPtr SendMessageTimeout(IntPtr h, uint m, IntPtr w, IntPtr l, uint f, uint ms, out IntPtr r);
+        // There, and answering. Talking to it earlier would hold everything up until it does.
+        public static bool Awake { get { IntPtr r, h = N.FindWindow("Shell_TrayWnd", null); return h != IntPtr.Zero && SendMessageTimeout(h, 0, IntPtr.Zero, IntPtr.Zero, 2, 80, out r) != IntPtr.Zero; } }
         public static bool Hidden;
         public static void Hide()
         {
+            if (!Awake) { Hidden = true; AppBar.Late = true; return; }
             var d = D();
             if (!System.IO.File.Exists(StateFile)) System.IO.File.WriteAllText(StateFile, ((int)N.SHAppBarMessage(4, ref d)).ToString());
             d.lParam = (IntPtr)1; N.SHAppBarMessage(10, ref d);
             Hidden = true; Enforce();
         }
-        public static void Enforce() { if (Hidden) foreach (var h in Bars()) if (N.IsWindowVisible(h)) N.ShowWindow(h, 0); }
+        public static void Enforce() { if (Hidden) foreach (var h in Bars()) if (N.IsWindowVisible(h)) N.ShowWindowAsync(h, 0); }
         public static void Restore()
         {
             Hidden = false;
@@ -238,12 +242,12 @@ namespace AshikuOS
     // Reserves a strip of the screen so maximised windows stop at the menu bar and the Dock.
     class AppBar
     {
-        readonly IntPtr h; readonly uint edge; readonly System.Drawing.Rectangle scr; readonly int size; bool on;
+        readonly IntPtr h; readonly uint edge; readonly System.Drawing.Rectangle scr; readonly int size; bool on; public static bool Late; // something still has to be told to the taskbar
         public AppBar(Window w, uint edge, System.Windows.Forms.Screen s, int px) { h = new WindowInteropHelper(w).EnsureHandle(); this.edge = edge; scr = s.Bounds; size = px; }
         APPBARDATA D() { var d = new APPBARDATA(); d.cbSize = Marshal.SizeOf(d); d.hWnd = h; d.edge = edge; d.msg = 0x8001; return d; }
         public void Set()
         {
-            var d = D(); if (!on) { N.SHAppBarMessage(0, ref d); on = true; }
+            if (!Taskbar.Awake) { Late = true; return; } var d = D(); if (!on) { N.SHAppBarMessage(0, ref d); on = true; }
             d.rc = new RECT { L = scr.Left, R = scr.Right, T = edge == 3 ? scr.Bottom - size : scr.Top, B = edge == 1 ? scr.Top + size : scr.Bottom }; if (edge == 0) d.rc.R = scr.Left + size; if (edge == 2) d.rc.L = scr.Right - size;
             N.SHAppBarMessage(3, ref d);
         }

@@ -20,6 +20,8 @@ Free and open source. A macOS-style desktop for Windows 10 and 11: menu bar, Doc
 | ![Settings](docs/settings.png) | ![Preview](docs/preview.png) |
 | ![Widgets](docs/widgets.png) | ![Text](docs/text.png) |
 
+![Clear glass widgets on the Solar System wallpaper](docs/desktop-solar.png)
+
 ![Moving wallpapers](docs/wallpapers.jpg)
 
 ## What you get
@@ -27,6 +29,7 @@ Free and open source. A macOS-style desktop for Windows 10 and 11: menu bar, Doc
 - **Every app looks at home.** Red, yellow and green buttons on the left, by one rule for all apps: browsers, Adobe, Slack, dialogs, and older tools that draw their own window. It does not go by a list of names, so apps you install later follow it too.
 - **A real Dock.** Magnification, running dots, recent apps, drag to reorder, hide by itself, on the left, bottom or right.
 - **Finder instead of Explorer.** Icons, list and columns, Quick Look with the space bar, favourites from Quick access. Click a PDF, Word, text or picture file in columns and see it at the side. Sort by date and files stand under Today, Yesterday and so on. Paste a path to go straight to a folder.
+- **Files the way your hands know them.** Select several with Ctrl, Shift or by drawing a rectangle, on the desktop and in Finder. Delete moves them to the Trash, Ctrl+Z brings them back. It also undoes a copy, a move, a new name and a new folder.
 - **Find anything fast.** Alt+Space opens Spotlight: apps, files, sums and web search.
 - **All windows at a glance.** Mission Control, a Mac-style Alt+Tab, and a genie effect when you minimise.
 - **A desktop that moves.** 15 animated wallpapers and 7 widgets.
@@ -55,8 +58,8 @@ Free and open source. A macOS-style desktop for Windows 10 and 11: menu bar, Doc
 - **Updates are your choice.** ashikuOS asks once. If you say yes, it reads the public release page on GitHub once a day and downloads the new installer from there. As with any website, GitHub sees your internet address when that happens. A file that does not match the fingerprint GitHub gives for it is thrown away. If you say no, it never looks by itself.
 - **Your settings stay with you**, in the `data` folder next to the program, together with your note, your picture and an error log. Delete the folder and they are gone.
 - **Otherwise the internet is used only when you ask for it.** "Search the web" in Spotlight opens Google in your browser, and the links in About open their page.
-- **What it looks at, and why.** It listens for Alt+Tab and Win+Tab to show its own switcher; other keys pass by and are never stored. It looks at the title row of windows to place the buttons, and takes a picture of a window or the screen for effects such as glass and genie. Those stay in memory and are never saved. For banners, bubbles and the list under the clock it reads the notifications Windows keeps on your computer, words included. It never saves or sends those words; it only notes which ones you have seen or cleared. Pictures in them are shown only if they are already on your computer. When you paste in Finder or open Go to Folder, it checks whether the text you copied is a path.
-- **No administrator rights** to install or use. One optional switch, "Clean page, like a Mac" for the sign-in screen, asks for them once, because it counts for everyone on the computer.
+- **What it looks at, and why.** It listens for Alt+Tab, Win+Tab and the Windows key to show its own switcher and Launchpad; other keys pass by and are never stored. It looks at the title row of windows to place the buttons, and takes a picture of a window or the screen for effects such as glass and genie. Those stay in memory and are never saved. For banners, bubbles and the list under the clock it reads the notifications Windows keeps on your computer, words included. It never saves or sends those words; it only notes which ones you have seen or cleared. Pictures in them are shown only if they are already on your computer. When you paste in Finder or open Go to Folder, it checks whether the text you copied is a path.
+- **No administrator rights** to install or use. Two optional switches in System Settings > Lock Screen, "Clean page, like a Mac" and "Hide the Windows logo while starting", ask for them when you use them, because they count for everyone on the computer.
 - **Check it yourself.** All the code is here, and you can build the program on your own computer with one command.
 
 ## Install
@@ -70,7 +73,7 @@ The program is not signed, so Windows may show "Windows protected your PC". Choo
 
 **Updates:** say yes when ashikuOS asks, or switch on "Update by itself" in System Settings > General. A new version is installed the next time ashikuOS opens, or at once with **Update Now**. Your settings stay. Versions up to 2.7 cannot do this yet: install the latest one by hand once.
 
-To remove it, first switch off both options in System Settings > Lock Screen if you used them, so that Windows gets its own back. Then use Windows Settings > Apps, or run `Uninstall.exe` in `%LOCALAPPDATA%\Programs\ashikuOS`.
+To remove it, first switch off the options in System Settings > Lock Screen if you used them, so that Windows gets its own back. Then use Windows Settings > Apps, or run `Uninstall.exe` in `%LOCALAPPDATA%\Programs\ashikuOS`.
 
 ## Make it yours
 
@@ -80,13 +83,15 @@ To remove it, first switch off both options in System Settings > Lock Screen if 
 - **Widgets:** clock (analog or digital), date, computer, calendar, note, photo and battery. Right-click a widget to change, move or remove it.
 - **Startup and lock screen:** a dark startup screen with a soft tune, and an optional matching lock screen picture.
 - **Open at login:** in System Settings > General. ashikuOS then starts through a task of your own in Windows Task Scheduler, because Windows opens the programs in its Startup list one after the other and can take minutes. Switching it off, or uninstalling, removes the task.
+- **Ready behind the lock screen:** an option in System Settings > General. After Restart or Shut Down from the ashikuOS menu, Windows signs you in at the next start and locks at once, and ashikuOS opens meanwhile. Your password is still asked.
 - **Light mode** for slower computers, in System Settings > General. It turns itself on with 2 processor cores or about 4 GB of memory.
 
 ## Use
 
 - Quit: the logo in the top left > **Quit ashikuOS**. The Windows taskbar, wallpaper and pointer come back.
 - Taskbar stuck hidden: run `Restore taskbar.bat`.
-- Spotlight: Alt+Space. Launchpad: Ctrl+Alt+L. Mission Control: Win+Tab. App switcher: Alt+Tab.
+- Spotlight: Alt+Space. Launchpad: the Windows key or Ctrl+Alt+L (the Start menu is still there with Ctrl+Esc). Mission Control: Win+Tab. App switcher: Alt+Tab.
+- Files, on the desktop and in Finder: Ctrl+A selects all, Delete moves to the Trash, Ctrl+Z undoes and Ctrl+Y does it again. This covers what you did in ashikuOS since it was opened, not what was done in File Explorer.
 - Finder: Space for Quick Look, F2 to rename, F5 to refresh, Ctrl+1/2/3 for icons, list and columns. Paste a copied path with Ctrl+V, or press Ctrl+L to type one. Ctrl+Shift+. shows hidden folders. Drag the edge of a column to make it wider; double-click it to fit the names. Folders pinned to Quick access appear under Favourites.
 - The first start asks whether to keep **Refresh** in right-click menus. Change it later in System Settings > Desktop & Dock.
 - Preview: arrow keys for the next picture, wheel to zoom, Ctrl+R to rotate the view. The file itself is not changed.

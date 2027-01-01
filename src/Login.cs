@@ -10,7 +10,6 @@ namespace AshikuOS
     // A task of the person's own (no administrator rights) starts at once. The shortcut stays as a second way in, and as the switch people know from Task Manager.
     static class Login
     {
-        [DllImport("user32.dll")] static extern IntPtr GetShellWindow();
         static string Name { get { return "ashikuOS at login (" + Environment.UserName + ")"; } }
         static dynamic Folder() { dynamic s = Activator.CreateInstance(Type.GetTypeFromProgID("Schedule.Service")); s.Connect(); return s.GetFolder("\\"); }
         static dynamic Find(dynamic f) { try { return f.GetTask(Name); } catch (Exception) { return null; } }
@@ -33,7 +32,5 @@ namespace AshikuOS
         }
         public static void Drop() { try { dynamic f = Folder(); if (Find(f) != null) f.DeleteTask(Name, 0); } catch (Exception e) { Conf.Log(e); } }
 
-        // So early the Windows desktop may not be there yet, and the taskbar can only be put away once it is.
-        public static void WaitForWindows() { for (int i = 0; i < 400 && (N.FindWindow("Shell_TrayWnd", null) == IntPtr.Zero || GetShellWindow() == IntPtr.Zero); i++) Thread.Sleep(50); }
     }
 }

@@ -33,6 +33,19 @@ namespace AshikuOS
         // Light caught along the edge of the glass, and a faint sheen across the top.
         public static Brush Rim { get { var b = new LinearGradientBrush(new GradientStopCollection { new GradientStop(Icons.C(Dark ? "#70FFFFFF" : "#B8FFFFFF"), 0), new GradientStop(Icons.C(Dark ? "#22FFFFFF" : "#50FFFFFF"), .45), new GradientStop(Icons.C(Dark ? "#18FFFFFF" : "#38FFFFFF"), .7), new GradientStop(Icons.C(Dark ? "#60FFFFFF" : "#80FFFFFF"), 1) }, new Point(.1, 0), new Point(.9, 1)); b.Freeze(); return b; } }
         public static Brush Sheen { get { var b = new LinearGradientBrush(new GradientStopCollection { new GradientStop(Icons.C(Dark ? "#22FFFFFF" : "#58FFFFFF"), 0), new GradientStop(Icons.C("#00FFFFFF"), .42), new GradientStop(Icons.C("#00FFFFFF"), .8), new GradientStop(Icons.C(Dark ? "#0CFFFFFF" : "#22FFFFFF"), 1) }, 90); b.Freeze(); return b; } }
+        // Clear glass for the widgets. It lets as much of the wallpaper through as the words on it can bear: a darker veil where the picture is bright and the words are white, a lighter one the other way round.
+        public static Brush Veil(Rect r)
+        {
+            double lo, hi; Lights(r, out lo, out hi); double a = .30 * (1 - Clear); if (Dark) a = Math.Max(a, hi > 92 ? 1 - 92 / hi : 0); else a = Math.Max(a, lo < 178 ? (178 - lo) / (252 - lo) : 0); return Dark ? A(Math.Min(.8, a), 14, 15, 20) : A(Math.Min(.85, a), 250, 251, 253);
+        }
+        public static Brush Gleam { get { var b = new LinearGradientBrush(new GradientStopCollection { new GradientStop(Icons.C(Dark ? "#2CFFFFFF" : "#50FFFFFF"), 0), new GradientStop(Icons.C(Dark ? "#14FFFFFF" : "#1CFFFFFF"), .5), new GradientStop(Icons.C(Dark ? "#1CFFFFFF" : "#30FFFFFF"), 1) }, new Point(0, 0), new Point(.75, 1)); b.Freeze(); return b; } }
+        public static Brush Edge { get { var b = new LinearGradientBrush(new GradientStopCollection { new GradientStop(Icons.C(Dark ? "#A0FFFFFF" : "#F0FFFFFF"), 0), new GradientStop(Icons.C(Dark ? "#2EFFFFFF" : "#70FFFFFF"), .35), new GradientStop(Icons.C(Dark ? "#22FFFFFF" : "#60FFFFFF"), .68), new GradientStop(Icons.C(Dark ? "#74FFFFFF" : "#D0FFFFFF"), 1) }, new Point(0, 0), new Point(1, 1)); b.Freeze(); return b; } }
+        // How dark and how bright the blurred wallpaper gets behind a part of the main screen, leaving out the last tenth at both ends.
+        public static void Lights(Rect r, out double lo, out double hi)
+        {
+            var s = WallBlur; double kx = s.PixelWidth / PW, ky = s.PixelHeight / PH; int x = Math.Max(0, Math.Min(s.PixelWidth - 1, (int)(r.X * kx))), y = Math.Max(0, Math.Min(s.PixelHeight - 1, (int)(r.Y * ky))), w = Math.Max(1, Math.Min(s.PixelWidth - x, (int)(r.Width * kx))), h = Math.Max(1, Math.Min(s.PixelHeight - y, (int)(r.Height * ky)));
+            var px = new byte[w * h * 4]; s.CopyPixels(new Int32Rect(x, y, w, h), px, w * 4, 0); var l = new double[w * h]; for (int i = 0; i < l.Length; i++) l[i] = .114 * px[4 * i] + .587 * px[4 * i + 1] + .299 * px[4 * i + 2]; Array.Sort(l); lo = l[l.Length / 10]; hi = l[l.Length - 1 - l.Length / 10];
+        }
         public static Brush Card { get { return B(Dark ? "#28FFFFFF" : "#8CFFFFFF"); } }
         public static Brush Line { get { return B(Dark ? "#30FFFFFF" : "#22000000"); } }
 

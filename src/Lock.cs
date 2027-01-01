@@ -37,16 +37,32 @@ namespace AshikuOS
         // or other widgets. The first two are switches for the whole computer, so Windows asks for permission. They are set with
         // Windows' own reg.exe; nothing of ours runs with those rights.
         const string Sys = @"SOFTWARE\Policies\Microsoft\Windows\System", Dsh = @"SOFTWARE\Policies\Microsoft\Dsh", Tips = @"Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager", Scr = @"Software\Microsoft\Windows\CurrentVersion\Lock Screen";
+        // The Windows logo and turning dots between the picture of the computer's maker and the sign-in screen. Only an administrator can read the real setting, so what was last done is remembered.
+        public static bool Plain { get { return Conf.Get("plainboot", "0") == "1"; } }
+        public static void SetPlain(bool on, Action done)
+        {
+            if (App.Test) return; string f = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "bcdedit.exe"), args = on ? "/set {globalsettings} bootuxdisabled on" : "/deletevalue {globalsettings} bootuxdisabled"; var ui = System.Windows.Threading.Dispatcher.CurrentDispatcher;
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                bool ok = false; try { using (var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(f, args) { Verb = "runas", UseShellExecute = true, WindowStyle = System.Diagnostics.ProcessWindowStyle.Hidden })) ok = p.WaitForExit(20000) && p.ExitCode == 0; } catch (System.ComponentModel.Win32Exception) { /* said no */ } catch (Exception e) { Conf.Log(e); }
+                ui.BeginInvoke((Action)delegate { if (ok) Conf.Set("plainboot", on ? "1" : "0"); done(); });
+            });
+        }
         public static bool Calm { get { try { using (var root = Microsoft.Win32.RegistryKey.OpenBaseKey(Microsoft.Win32.RegistryHive.LocalMachine, Microsoft.Win32.RegistryView.Registry64)) using (var k = root.OpenSubKey(Sys)) return k != null && Convert.ToInt32(k.GetValue("DisableAcrylicBackgroundOnLogon", 0)) == 1; } catch { return false; } } }
+        // The words "Welcome" and "Restarting", and the network button in the corner.
+        static readonly string[] More = { @"SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System|DisableStatusMessages", Sys + "|DontDisplayNetworkSelectionUI" }; public static string TestArgs = "";
+        static bool Has(string m) { try { using (var root = Microsoft.Win32.RegistryKey.OpenBaseKey(Microsoft.Win32.RegistryHive.LocalMachine, Microsoft.Win32.RegistryView.Registry64)) using (var k = root.OpenSubKey(m.Split('|')[0])) return k != null && k.GetValue(m.Split('|')[1]) != null; } catch { return true; } }
         // done is called on the same thread with how things really are afterwards; the person may have said no.
         public static void SetCalm(bool on, Action<bool> done)
         {
-            if (App.Test) return; string s = Environment.GetFolderPath(Environment.SpecialFolder.System), reg = "\"" + Path.Combine(s, "reg.exe") + "\" ", a = "\"HKLM\\" + Sys + "\" /v DisableAcrylicBackgroundOnLogon", b = "\"HKLM\\" + Dsh + "\" /v DisableWidgetsOnLockScreen";
-            string args = "/d /s /c \"" + (on ? reg + "add " + a + " /t REG_DWORD /d 1 /f & " + reg + "add " + b + " /t REG_DWORD /d 1 /f" : reg + "delete " + a + " /f & " + reg + "delete " + b + " /f") + "\""; var ui = System.Windows.Threading.Dispatcher.CurrentDispatcher;
+            string s = Environment.GetFolderPath(Environment.SpecialFolder.System), reg = "\"" + Path.Combine(s, "reg.exe") + "\" ", a = "\"HKLM\\" + Sys + "\" /v DisableAcrylicBackgroundOnLogon", b = "\"HKLM\\" + Dsh + "\" /v DisableWidgetsOnLockScreen";
+            // Two more, but only where nobody has set them already; those, and no others, go again when it is switched off.
+            var mine = on ? More.Where(m => !Has(m)).ToArray() : More.Where(m => Conf.Get("calmmore", "").Split(',').Contains(m.Split('|')[1])).ToArray(); Func<string, string> at = m => "\"HKLM\\" + m.Split('|')[0] + "\" /v " + m.Split('|')[1]; var each = new[] { a, b }.Concat(mine.Select(at));
+            string args = "/d /s /c \"" + string.Join(" & ", each.Select(x => on ? reg + "add " + x + " /t REG_DWORD /d 1 /f" : reg + "delete " + x + " /f")) + "\""; if (App.Test) { TestArgs = args; return; } var ui = System.Windows.Threading.Dispatcher.CurrentDispatcher;
             ThreadPool.QueueUserWorkItem(delegate
             {
                 try { using (var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Path.Combine(s, "cmd.exe"), args) { Verb = "runas", UseShellExecute = true, WindowStyle = System.Diagnostics.ProcessWindowStyle.Hidden })) p.WaitForExit(20000); } catch (System.ComponentModel.Win32Exception) { /* said no */ } catch (Exception e) { Conf.Log(e); }
-                bool now = Calm; if (now == on) { Own(Tips, "RotatingLockScreenOverlayEnabled", on); Own(Tips, "SubscribedContent-338387Enabled", on); Own(Scr, "LockScreenWidgetsEnabled", on); } ui.BeginInvoke((Action)delegate { done(now); });
+                bool now = Calm; if (now == on) { Own(Tips, "RotatingLockScreenOverlayEnabled", on); Own(Tips, "SubscribedContent-338387Enabled", on); Own(Scr, "LockScreenWidgetsEnabled", on); } ui.BeginInvoke((Action)delegate { if (now == on) Conf.Set("calmmore", on ? string.Join(",", mine.Select(m => m.Split('|')[1])) : ""); done(now); });
             });
         }
         // Switches one of the person's own settings off, and back to what it was.
