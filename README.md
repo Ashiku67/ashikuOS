@@ -13,12 +13,14 @@ Free and open source. A macOS-style desktop for Windows 10 and 11: menu bar, Doc
   <img src="https://img.shields.io/github/downloads/Ashiku67/ashikuOS/total?label=downloads&color=0A7AFF" alt="Number of downloads"> <img src="https://img.shields.io/github/v/release/Ashiku67/ashikuOS?label=version&color=34C759" alt="Latest version">
 </p>
 
-<p align="center"><img src="docs/demo.webp" width="100%" alt="ashikuOS in motion: the Dock, Spotlight, Finder with a PDF preview and moving wallpapers"></p>
+<p align="center"><img src="docs/demo.webp" width="100%" alt="ashikuOS in motion: the Dock in three parts, Spotlight, Finder with a PDF preview, Get Info and moving wallpapers"></p>
 
 | Wallpapers, widgets | Preview, text settings |
 | --- | --- |
 | ![Settings](docs/settings.png) | ![Preview](docs/preview.png) |
 | ![Widgets](docs/widgets.png) | ![Text](docs/text.png) |
+
+![Get Info beside Finder](docs/get-info.png)
 
 ![Clear glass widgets on the Solar System wallpaper](docs/desktop-solar.png)
 

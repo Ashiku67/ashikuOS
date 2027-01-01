@@ -84,6 +84,8 @@ namespace AshikuOS
         {
             string mine = Displays.Wall(scr), n = Moves && Scenes.Has(mine) ? mine : ""; if (n != scene) { scene = n; if (live != null) { live.End(); cv.Children.Remove(live.View); live = null; } if (n == "") Scenes.Live.Forget(); if (n != "") { live = new Scenes.Live(n, new Rect(scr.Bounds.Left / App.S, scr.Bounds.Top / App.S, w, h)); cv.Children.Insert(1, live.View); live.Go(true); } } wall.Source = live == null ? UI.On(scr).Full : null;
         }
+        // For the film: lets the moving wallpaper behind it be seen.
+        public void Clear() { wall.Source = null; }
         // How much of a screen windows hide together, looked up at 192 places.
         public static double Hidden(Rect a, List<RECT> rs) { int n = 0; for (int i = 0; i < 16; i++) for (int k = 0; k < 12; k++) { double x = a.X + (i + .5) * a.Width / 16, y = a.Y + (k + .5) * a.Height / 12; foreach (var r in rs) if (x >= r.L && x < r.R && y >= r.T && y < r.B) { n++; break; } } return n / 192.0; }
         [StructLayout(LayoutKind.Sequential)] struct LII { public uint n, t; } [DllImport("user32.dll")] static extern bool GetLastInputInfo(ref LII i);

@@ -22,7 +22,7 @@ namespace AshikuOS
         [DllImport("shlwapi.dll", CharSet = CharSet.Unicode)] static extern int AssocQueryStringW(int flags, int what, string assoc, string extra, StringBuilder o, ref int n);
         [DllImport("shell32.dll", CharSet = CharSet.Unicode)] static extern bool SHObjectProperties(IntPtr h, uint t, string n, string p);
         static readonly Dictionary<string, Window> open = new Dictionary<string, Window>(StringComparer.OrdinalIgnoreCase);
-        const double Wide = 300;
+        static double Grown(double x) { return Math.Round(x * (1 + .125 * Math.Max(0, Lettering.Step))); } static double Wide { get { return Grown(300); } }
 
         // A disk is marked hidden by Windows, so FI.Of does not give it.
         public static FI Item(string p) { var f = FI.Of(p, true); if (f != null) return f; try { var d = new DirectoryInfo(p); return d.Exists ? new FI { Path = p, Name = d.Name, Dir = true, Mod = d.LastWriteTime } : null; } catch (Exception) { return null; } }
@@ -62,12 +62,12 @@ namespace AshikuOS
         static TextBlock Txt(string s, Brush b, FontWeight w) { var t = UI.T(s, 11.5, b, w); t.TextWrapping = TextWrapping.Wrap; t.TextTrimming = TextTrimming.None; return t; }
         static TextBlock Row(Panel to, string a, string b)
         {
-            var g = new Grid { Margin = new Thickness(0, 1.5, 0, 1.5) }; g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(92) }); g.ColumnDefinitions.Add(new ColumnDefinition()); var x = Txt(a + ":", UI.Sub, FontWeights.Normal); x.HorizontalAlignment = HorizontalAlignment.Right; x.VerticalAlignment = VerticalAlignment.Top; x.Margin = new Thickness(0, 0, 7, 0); g.Children.Add(x); var y = Txt(b, UI.Text, FontWeights.Normal); Grid.SetColumn(y, 1); g.Children.Add(y); to.Children.Add(g); return y;
+            var g = new Grid { Margin = new Thickness(0, 1.5, 0, 1.5) }; g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(Grown(92)) }); g.ColumnDefinitions.Add(new ColumnDefinition()); var x = Txt(a + ":", UI.Sub, FontWeights.Normal); x.HorizontalAlignment = HorizontalAlignment.Right; x.VerticalAlignment = VerticalAlignment.Top; x.Margin = new Thickness(0, 0, 7, 0); g.Children.Add(x); var y = Txt(b, UI.Text, FontWeights.Normal); Grid.SetColumn(y, 1); g.Children.Add(y); to.Children.Add(g); return y;
         }
         static FrameworkElement Tick(string t, bool on, Func<bool, bool> set)
         {
             var mark = new System.Windows.Shapes.Path { Data = Geometry.Parse("M1,4.5 L4,7.5 L9,1.5"), Stroke = Brushes.White, StrokeThickness = 1.7, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }; var box = new Border { Width = 16, Height = 16, CornerRadius = new CornerRadius(4), BorderThickness = new Thickness(1), Child = mark }; Action draw = delegate { box.Background = on ? UI.Blue : UI.B(UI.Dark ? "#3A3B41" : "#FFFFFF"); box.BorderBrush = on ? UI.Blue : UI.B(UI.Dark ? "#6A6B72" : "#B8B9BF"); mark.Visibility = on ? Visibility.Visible : Visibility.Hidden; }; draw();
-            var s = new StackPanel { Orientation = Orientation.Horizontal, Background = Brushes.Transparent, Margin = new Thickness(92, 4, 0, 0), HorizontalAlignment = HorizontalAlignment.Left }; s.Children.Add(box); var l = UI.T(t, 11.5, UI.Text); l.Margin = new Thickness(7, 0, 0, 0); s.Children.Add(l); UI.Click(s, delegate { if (set(!on)) { on = !on; draw(); } else System.Media.SystemSounds.Beep.Play(); }); return s;
+            var s = new StackPanel { Orientation = Orientation.Horizontal, Background = Brushes.Transparent, Margin = new Thickness(Grown(92), 4, 0, 0), HorizontalAlignment = HorizontalAlignment.Left }; s.Children.Add(box); var l = UI.T(t, 11.5, UI.Text); l.Margin = new Thickness(7, 0, 0, 0); s.Children.Add(l); UI.Click(s, delegate { if (set(!on)) { on = !on; draw(); } else System.Media.SystemSounds.Beep.Play(); }); return s;
         }
         static Border Pill(string t, Action a) { var b = new Border { Padding = new Thickness(11, 2, 11, 3), CornerRadius = new CornerRadius(6), Background = UI.B(UI.Dark ? "#4A4B52" : "#E1E2E6"), Child = UI.T(t, 11.5, UI.Text) }; UI.Click(b, a); return b; }
         // A part with a title that folds away. Which ones are folded is remembered.
