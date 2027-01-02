@@ -13,14 +13,14 @@ using System.Windows.Threading;
 
 [assembly: System.Reflection.AssemblyTitle("ashikuOS launcher")]
 [assembly: System.Reflection.AssemblyProduct("ashikuOS")]
-[assembly: System.Reflection.AssemblyVersion("2.9.6.0")]
-[assembly: System.Reflection.AssemblyFileVersion("2.9.6.0")]
+[assembly: System.Reflection.AssemblyVersion("2.9.7.0")]
+[assembly: System.Reflection.AssemblyFileVersion("2.9.7.0")]
 
 namespace AshikuOS
 {
     static class App
     {
-        public const string Version = "2.9.6"; public static bool Test; public static double S = 1; public static readonly uint Pid = (uint)Process.GetCurrentProcess().Id;
+        public const string Version = "2.9.7"; public static bool Test; public static double S = 1; public static readonly uint Pid = (uint)Process.GetCurrentProcess().Id;
         public static Dock Dock; static readonly List<MenuBar> bars = new List<MenuBar>(); public static List<MenuBar> Bars { get { return bars; } } static AppBar dockStrip; static readonly List<Desk> desks = new List<Desk>(); static DateTime iconDay = DateTime.Today; static readonly List<AppBar> strips = new List<AppBar>(); static Application app; static DispatcherTimer tick; static bool keepTaskbar, quitting; static uint cmdMsg, tbMsg; static string file; static string[] frameTest; static int netTick; static IntPtr hot; const string SinkName = "ashikuOS.sink"; static HwndSource sink;
         public static string SpotKey = "Alt+Space";
         static readonly string Exe = typeof(App).Assembly.Location;

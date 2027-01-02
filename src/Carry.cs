@@ -78,6 +78,7 @@ namespace AshikuOS
         // For the self-test: presses the button on something and pulls, as a hand would. The pointer itself is left alone.
         static string[] Taken; [DllImport("user32.dll")] static extern bool GetKeyboardState(byte[] b); [DllImport("user32.dll")] static extern bool SetKeyboardState(byte[] b);
         static void Send(UIElement el, RoutedEvent pre, RoutedEvent main) { var a = new MouseButtonEventArgs(Mouse.PrimaryDevice, Environment.TickCount, MouseButton.Left) { RoutedEvent = pre, Source = el }; el.RaiseEvent(a); var b = new MouseButtonEventArgs(Mouse.PrimaryDevice, Environment.TickCount, MouseButton.Left) { RoutedEvent = main, Source = el, Handled = a.Handled }; el.RaiseEvent(b); }
+        public static void Click(UIElement el, int n) { foreach (var ev in new[] { Mouse.PreviewMouseDownEvent, Mouse.MouseDownEvent }) { var a = new MouseButtonEventArgs(Mouse.PrimaryDevice, Environment.TickCount, MouseButton.Left) { RoutedEvent = ev, Source = el }; typeof(MouseButtonEventArgs).GetField("_count", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).SetValue(a, n); el.RaiseEvent(a); } Mouse.Capture(null); }
         public static string[] Pull(Window w, UIElement el, double by, Action<int> pump)
         {
             Taken = null; var k = new byte[256]; GetKeyboardState(k); k[1] = 0x80; SetKeyboardState(k); /* where the pointer really is does not count here, so how far the hand went is told */ hand = 0;

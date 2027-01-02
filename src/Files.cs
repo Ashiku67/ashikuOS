@@ -121,9 +121,9 @@ namespace AshikuOS
             try { if (!Clipboard.ContainsFileDropList()) return; var l = Clipboard.GetFileDropList().Cast<string>().ToList(); var m = Clipboard.GetData("Preferred DropEffect") as MemoryStream; if (m != null && m.ReadByte() == 2) { Move(l, dir); Clipboard.Clear(); } else Copy(l, dir); } catch (Exception e) { Conf.Log(e); }
         }
 
-        public static List<MItem> Menu(List<FI> s, Action<FI> rename)
+        public static List<MItem> Menu(List<FI> s, Action<FI> rename, Action open = null)
         {
-            var f = s[0]; var ps = s.Where(x => x.Path != null).Select(x => x.Path).ToList(); var m = new List<MItem> { new MItem("Open", "", delegate { foreach (var x in s) x.Open(); }) };
+            var f = s[0]; var ps = s.Where(x => x.Path != null).Select(x => x.Path).ToList(); var m = new List<MItem> { new MItem("Open", "", delegate { if (open != null) open(); else foreach (var x in s) x.Open(); }) }; if (open != null && s.Count == 1 && f.Dir) m.Add(new MItem("Open in New Window", "", delegate { f.Open(); }));
             if (f.App != null) { bool on = App.Dock.IsPinned(f.App); m.Add(new MItem("Keep in Dock", "", delegate { if (on) App.Dock.Unpin(f.App); else App.Dock.Pin(f.App); }) { Check = on }); return m; }
             if (!f.Dir && s.Count == 1) m.Add(new MItem("Open With…", "", delegate { OpenWith(f.Path); }));
             m.Add(new MItem("Quick Look", "Space", delegate { QuickLook.Show(f); })); m.Add(MItem.S); m.Add(new MItem(s.Count > 1 ? "Move " + s.Count + " Items to Trash" : "Move to Trash", "Del", delegate { Trash(ps); })); m.Add(MItem.S);
