@@ -43,7 +43,7 @@ namespace AshikuOS
     static class Frames
     {
         const int StripH = 32, LeftW = 84;
-        class F { public bool Slim; public Skin Skin; public int DL, DB, Nudged; public bool Left, High; public string LKey = ""; public bool Busy; public int Looks, LAt, LW, BW, RowH, Free; public bool Named; public TextBlock Name; public Color L1, L2; public bool LS; public Lights R; public IntPtr H; public Window Bar, Patch; public Border Bg, PatchBg; public Lights L; public TextBlock T; public bool Std; public Color C; public bool Sampled; public string BKey = ""; public int BL, BB, Tries; }
+        class F { public bool Slim; public Skin Skin; public int DL, DB, Nudged; public bool Left, High; public string LKey = ""; public bool Busy; public int Looks, LAt, LW, BW, RowH, Free; public bool Named; public TextBlock Name; public Color L1, L2; public bool LS; public Lights R; public IntPtr H; public Window Bar, Patch; public Border Bg, PatchBg; public Lights L; public TextBlock T; public bool Std; public Color C; public bool Sampled; public string BKey = ""; public int BL, BB, BTry, BAt, Tries; }
         // Colours found earlier, so a redraw does not lose them while another window lies on top.
         static readonly Dictionary<IntPtr, Color> seen = new Dictionary<IntPtr, Color>();
         static bool Row { get { return Conf.Get("strip", "0") == "1"; } }
@@ -293,13 +293,18 @@ namespace AshikuOS
         {
             if (!Default(f.H, v, out c)) { c = new RECT { L = v.R - (int)(138 * App.S), R = v.R, T = v.T, B = v.T + (int)(30 * App.S) }; if (!IsButton(f.H, v.R - (int)(22 * App.S), v.T + 10)) { if (f.DL == 0) return false; c.L = v.R - f.DL; c.B = v.T + f.DB; return true; } }
             // Ask the app itself which pixels are its buttons; browsers draw them taller than Windows reports.
-            string key = (v.R - v.L) + "x" + (v.B - v.T) + N.IsZoomed(f.H);
-            if (f.BKey != key)
-            {
-                f.BKey = key; f.BL = v.R - c.L; f.BB = c.B - v.T; int x = v.R - (int)(22 * App.S), y = v.T + 10; if (IsButton(f.H, x, y)) { int b = y; while (b < v.T + 60 && IsButton(f.H, x, b + 2)) b += 2; f.BB = Math.Max(f.BB, b + 1 - v.T); int l = x; while (l > v.R - 240 * App.S && IsButton(f.H, l - 4, y)) l -= 4; if (v.R - l > 60) f.BL = v.R - l + 2; }
-            }
+            // An app that is still starting or busy gives no answer, so a size that was not measured to the end is looked at again.
+            string key = (v.R - v.L) + "x" + (v.B - v.T) + N.IsZoomed(f.H); if (f.BKey != key) { f.BKey = key; f.BL = v.R - c.L; f.BB = c.B - v.T; f.BTry = 0; f.BAt = Environment.TickCount; }
+            if (f.BTry < 8 && unchecked(Environment.TickCount - f.BAt) >= 0) { if (Measure(f, v)) f.BTry = 9; else { int wait = 300 << f.BTry++; f.BAt = Environment.TickCount + wait; if (f.BTry < 8) { var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(wait + 20) }; t.Tick += delegate { t.Stop(); F g; if (hooks.Count > 0 && all.TryGetValue(f.H, out g) && g == f) Place(f, true); }; t.Start(); } } }
             c.L = v.R - f.BL; c.B = v.T + f.BB; return true;
         }
+        static bool Measure(F f, RECT v)
+        {
+            int x = v.R - (int)(22 * App.S), y = v.T + 10, b = y, l = x, q = Ask(f.H, x, y); if (!Hit(q)) return false;
+            while (b < v.T + 60 * App.S && Hit(q = Ask(f.H, x, b + 2))) b += 2; if (q < 0) return false; while (l > v.R - 240 * App.S && Hit(q = Ask(f.H, l - 4, y))) l -= 4; if (q < 0) return false;
+            f.BB = Math.Max(f.BB, b + 1 - v.T); int n = v.R - l + 2; /* a thin line beside the buttons goes with them */ if (v.R - l > 60 && (n > f.BL || f.BL - n > 12 * App.S)) f.BL = n; return true;
+        }
+        static bool Hit(int hit) { return hit == 8 || hit == 9 || hit == 20; }
         static bool IsButton(IntPtr h, int x, int y) { IntPtr r; if (SendMessageTimeout(h, 0x84, IntPtr.Zero, (IntPtr)((y << 16) | (x & 0xFFFF)), 2, 60, out r) == IntPtr.Zero) return false; int k = (int)r; return k == 8 || k == 9 || k == 20; }
         static bool Default(IntPtr h, RECT v, out RECT c) { RECT w; N.GetWindowRect(h, out w); if (DwmGetWindowAttribute(h, 5, out c, 16) != 0 || c.R - c.L < 30 || c.R - c.L > 260 * App.S) return false; c.L += w.L; c.R = v.R; c.T = v.T; c.B += w.T; return c.B > c.T; }
 
